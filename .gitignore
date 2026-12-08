@@ -15,15 +15,10 @@ frontend/node_modules/
 frontend/dist/
 
 # Database
-*.db
-*.sqlite
-*.sqlite3
-/data/.development-secret
+
 
 # Generated files
 uploads/*
-data/pdfs/*
-test_output.pdf
 
 # IDE
 .vscode/
