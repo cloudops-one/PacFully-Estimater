@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Packaging CAD Studio — Kakada Premium Sweet Box (208 × 148 × 36 mm)</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .font-mono-cad {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #e2e8f0;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #0f172a;
+      cursor: pointer;
+      border: 2px solid #f59e0b;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    /* Hybrid Full Screen Overlay Fallback */
+    .cad-fullscreen-overlay {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 9999 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: none !important;
+      max-height: none !important;
+      border-radius: 0 !important;
+      margin: 0 !important;
+      background: #ffffff !important;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      main { padding: 0 !important; max-width: 100% !important; }
+      #tab-spec { display: block !important; }
+      .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-amber-100 selection:text-amber-900">
+
+  <!-- ==================== TOP INDUSTRIAL CAD HEADER BAR ==================== -->
+  <header class="no-print bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
+    <div class="max-w-[1680px] mx-auto px-4 sm:px-6 py-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <!-- Brand & Project Metadata -->
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
+            <polyline stroke-linecap="round" stroke-linejoin="round" points="3.27 6.96 12 12.01 20.73 6.96" />
+            <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="22.08" x2="12" y2="12" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">
+              Kakada Premium Sweet Box
+            </h1>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold font-mono-cad bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              REV v1
+            </span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold font-mono-cad bg-slate-800 text-slate-300 border border-slate-700">
+              5,000 QTY
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5">
+            <span class="text-amber-400/90 font-medium">Kakada Ramprasad</span>
+            <span class="text-slate-600">•</span>
+            <span>Top &amp; Bottom Rigid Kappa + Twin Grey Inserts</span>
+            <span class="text-slate-600">•</span>
+            <span class="font-mono-cad text-slate-300">208 × 148 × 36 mm</span>
+            <span class="text-slate-600">•</span>
+            <span class="font-mono-cad">06.10.2026</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Workspace Navigation Tabs (3D Default Active) -->
+      <nav class="flex items-center gap-1 bg-slate-800/90 p-1 rounded-xl border border-slate-700/80 overflow-x-auto" aria-label="Workspace Tabs">
+        <button data-tab="3d" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 bg-amber-500 text-slate-950 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l-2-1v-2.5" />
+          </svg>
+          3D Rigid Box &amp; Fold Model
+        </button>
+        <button data-tab="dieline" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-slate-700/60">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+          </svg>
+          2D Dieline CAD
+        </button>
+        <button data-tab="ups" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-slate-700/60">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+          </svg>
+          2D UPS Sheet Plans
+        </button>
+        <button data-tab="spec" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-slate-700/60">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          Project Spec &amp; BOM
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 max-w-[1680px] w-full mx-auto p-3.5 sm:p-5 flex flex-col">
+
+    <!-- ==================== TAB 1 (DEFAULT): 3D RIGID BOX & FOLD MODEL ==================== -->
+    <section id="tab-3d" class="tab-panel flex-1 flex flex-col lg:flex-row gap-4">
+      <!-- 3D WebGL Viewport -->
+      <div id="three-card" class="flex-1 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col min-h-[560px] relative">
+        <!-- Quick Preset Bar at Top of 3D Viewport -->
+        <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-preset="insideOpen" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-900 text-amber-400 shadow-sm transition">
+              Inside Box (Open Lid)
+            </button>
+            <button data-preset="closed" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition">
+              Assembled Closed
+            </button>
+            <button data-preset="separateGrey" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition">
+              Separate Grey Boxes
+            </button>
+            <button data-preset="expandAll" class="preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 transition">
+              Expand All Flat
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btn-3d-fit" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold shadow-sm transition" title="Fit 3D Assembly to Screen">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+              Fit to Screen
+            </button>
+            <button id="btn-3d-fullscreen" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold shadow-sm transition" title="Toggle Full Screen">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
+              <span>Full Screen</span>
+            </button>
+            <button id="btn-play-demo" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition">
+              <svg id="icon-play" class="w-3.5 h-3.5 text-amber-400" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="icon-pause" class="w-3.5 h-3.5 text-amber-400 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              <span id="label-play">Play Demo</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Three.js Canvas Mount -->
+        <div id="three-container" class="flex-1 w-full h-full min-h-[480px] relative bg-slate-100">
+          <div class="absolute top-3 left-3 z-10 pointer-events-none">
+            <div class="bg-slate-900/80 backdrop-blur px-3 py-1.5 rounded-xl border border-slate-700/80 shadow-sm text-[11px] text-slate-200 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span>Drag to orbit • Scroll to zoom • Right-drag to pan</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D Controls & Inspector Sidebar -->
+      <aside class="w-full lg:w-80 shrink-0 flex flex-col gap-3.5">
+        <!-- Assembly & Expand Sliders -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">3D Assembly &amp; Expand</h3>
+            <span class="text-[10px] font-mono-cad font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">Hinged CAD</span>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="slider-lid" class="font-semibold text-slate-700">Lid Open / Lift</label>
+              <span id="val-lid" class="font-mono-cad font-bold text-slate-900">55%</span>
+            </div>
+            <input id="slider-lid" type="range" min="0" max="100" value="55" class="w-full" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <label for="slider-sep-grey" class="font-semibold text-slate-700">Separate Inner Grey Boxes</label>
+              <span id="val-sep-grey" class="font-mono-cad font-bold text-slate-900">0%</span>
+            </div>
+            <input id="slider-sep-grey" type="range" min="0" max="100" value="0" class="w-full" />
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 space-y-2.5">
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <label for="slider-exp-all" class="font-bold text-amber-800">Master Expand All Flat</label>
+                <span id="val-exp-all" class="font-mono-cad font-bold text-amber-700">0%</span>
+              </div>
+              <input id="slider-exp-all" type="range" min="0" max="100" value="0" class="w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <label for="slider-exp-top" class="font-medium text-slate-600">Top Kappa Expand</label>
+                <span id="val-exp-top" class="font-mono-cad font-semibold text-slate-800">0%</span>
+              </div>
+              <input id="slider-exp-top" type="range" min="0" max="100" value="0" class="w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <label for="slider-exp-grey" class="font-medium text-slate-600">Inner Grey Boxes Expand</label>
+                <span id="val-exp-grey" class="font-mono-cad font-semibold text-slate-800">0%</span>
+              </div>
+              <input id="slider-exp-grey" type="range" min="0" max="100" value="0" class="w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <label for="slider-exp-bot" class="font-medium text-slate-600">Bottom Kappa Expand</label>
+                <span id="val-exp-bot" class="font-mono-cad font-semibold text-slate-800">0%</span>
+              </div>
+              <input id="slider-exp-bot" type="range" min="0" max="100" value="0" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Surface Finish Mode -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+          <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Surface Finish</h3>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button data-mat="artwork" class="mat-btn w-full text-left px-3 py-2 rounded-xl border-2 border-amber-500 bg-amber-50/50 transition flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-[#6e1829] border border-[#d4af37] shrink-0"></span>
+              <div class="leading-tight">
+                <div class="text-xs font-bold text-slate-900">Kakada Matte Artwork</div>
+                <div class="text-[10px] text-slate-500">Maroon Wrapper + Slate Grey Inserts</div>
+              </div>
+            </button>
+            <button data-mat="kappa" class="mat-btn w-full text-left px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 transition flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-[#ede6d6] border border-slate-300 shrink-0"></span>
+              <div class="leading-tight">
+                <div class="text-xs font-bold text-slate-900">Raw White-Back Kappa</div>
+                <div class="text-[10px] text-slate-500">Unwrapped 1.5 mm Board + Grey Trays</div>
+              </div>
+            </button>
+            <button data-mat="wireframe" class="mat-btn w-full text-left px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 transition flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-md bg-slate-900 border border-slate-700 shrink-0"></span>
+              <div class="leading-tight">
+                <div class="text-xs font-bold text-slate-900">CAD Wireframe</div>
+                <div class="text-[10px] text-slate-500">Structural Geometry Inspection</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Camera Presets & Visibility -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+          <div>
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Camera Presets</h3>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-cam="iso" class="cam-btn px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 transition">3/4 Iso</button>
+              <button data-cam="top" class="cam-btn px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-[11px] font-semibold text-amber-400 transition">Top Inside</button>
+              <button data-cam="front" class="cam-btn px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 transition">Front</button>
+              <button data-cam="side" class="cam-btn px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 transition">Side</button>
+              <button data-cam="reset" class="cam-btn col-span-2 px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 transition">Reset View</button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Part Visibility</h3>
+            <div class="grid grid-cols-2 gap-1.5 text-xs">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none"><input id="vis-top" type="checkbox" checked class="rounded text-slate-900" /> Top Kappa</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none"><input id="vis-bot" type="checkbox" checked class="rounded text-slate-900" /> Bottom Kappa</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-medium text-slate-800"><input id="vis-grey1" type="checkbox" checked class="rounded text-slate-900" /> Back Grey Tray</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-medium text-slate-800"><input id="vis-grey2" type="checkbox" checked class="rounded text-slate-900" /> Front Grey Tray</label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none col-span-2"><input id="vis-guides" type="checkbox" checked class="rounded text-amber-600" /> Corner Alignment Guides</label>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ==================== TAB 2: 2D DIELINE CAD ==================== -->
+    <section id="tab-dieline" class="tab-panel hidden flex-1 flex flex-col gap-3.5">
+      <!-- Component Switcher Pills + Export Bar -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Component:</span>
+          <button data-comp="topKappa" class="comp-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition border bg-slate-900 text-amber-400 border-slate-900 shadow-sm">
+            Top-KAPPA-01 <span class="opacity-75 font-mono-cad ml-1">256.75×197.25</span>
+          </button>
+          <button data-comp="botKappa" class="comp-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+            Bottom-KAPPA-02 <span class="opacity-70 font-mono-cad ml-1">280×220</span>
+          </button>
+          <button data-comp="wrapper" class="comp-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+            WR-01 <span class="opacity-70 font-mono-cad ml-1">Top &amp; Bot Wrappers</span>
+          </button>
+          <button data-comp="insert" class="comp-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+            INS-DUPLEX-01 <span class="opacity-70 font-mono-cad ml-1">Twin Grey Inserts (×2)</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-download-svg" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition">
+            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Download SVG
+          </button>
+          <button id="btn-download-dxf" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Download DXF
+          </button>
+        </div>
+      </div>
+
+      <!-- Layer & Zoom Toolbar -->
+      <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center bg-slate-100 rounded-xl p-1">
+            <button id="btn-zoom-out" class="p-1.5 rounded-lg hover:bg-white hover:shadow-sm text-slate-700 transition" title="Zoom Out">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
+            </button>
+            <span id="zoom-readout" class="px-2.5 text-xs font-mono-cad font-semibold text-slate-700 min-w-[50px] text-center">100%</span>
+            <button id="btn-zoom-in" class="p-1.5 rounded-lg hover:bg-white hover:shadow-sm text-slate-700 transition" title="Zoom In">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            </button>
+            <button id="btn-zoom-fit" class="px-2.5 py-1 ml-1 text-xs font-semibold rounded-lg hover:bg-white hover:shadow-sm text-slate-700 transition">
+              Fit to Screen
+            </button>
+          </div>
+          <button id="btn-dieline-fullscreen" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition" title="Toggle Full Screen">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
+            <span>Full Screen</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-medium text-slate-700 select-none"><input id="toggle-cut" type="checkbox" checked class="rounded text-slate-900" /> Cut Lines</label>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-medium text-slate-700 select-none"><input id="toggle-crease" type="checkbox" checked class="rounded text-red-600" /> Crease / V-Groove</label>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-medium text-slate-700 select-none"><input id="toggle-dims" type="checkbox" checked class="rounded text-slate-900" /> Dimensions</label>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-medium text-slate-700 select-none"><input id="toggle-labels" type="checkbox" checked class="rounded text-slate-900" /> Panel Labels</label>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-medium text-slate-700 select-none"><input id="toggle-bleed" type="checkbox" class="rounded text-sky-600" /> 3 mm Bleed</label>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-medium text-slate-700 select-none"><input id="toggle-grid" type="checkbox" checked class="rounded text-slate-900" /> CAD Grid</label>
+        </div>
+      </div>
+
+      <!-- 2D Drafting Viewport -->
+      <div id="dieline-card" class="flex-1 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col min-h-[520px] relative">
+        <div id="dieline-fs-bar" class="hidden px-4 py-2.5 bg-slate-900 text-white border-b border-slate-800 flex items-center justify-between gap-2">
+          <span id="dieline-fs-title" class="text-xs font-mono-cad font-semibold text-amber-400">2D Dieline CAD — Full Screen</span>
+          <div class="flex items-center gap-2">
+            <button id="btn-dieline-fs-fit" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition">Fit to Screen</button>
+            <button id="btn-dieline-fs-exit" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 transition">Exit Full Screen</button>
+          </div>
+        </div>
+        <div id="dieline-viewport" class="flex-1 w-full min-h-[480px] overflow-hidden cursor-grab active:cursor-grabbing relative bg-slate-50/50"></div>
+        <div class="bg-white border-t border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+          <div class="flex flex-wrap items-center gap-4">
+            <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-4 h-0.5 bg-[#1e3a5f] inline-block"></span> Cut Line (Die)</span>
+            <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-4 h-0.5 border-t-2 border-dashed border-[#dc2626] inline-block"></span> V-Groove / Crease Line</span>
+            <span class="inline-flex items-center gap-1.5 font-medium"><span class="w-4 h-0.5 border-t-2 border-dashed border-sky-500 inline-block"></span> 3 mm Bleed Guide</span>
+          </div>
+          <div id="cad-status-text" class="font-mono-cad text-slate-600">Top-KAPPA-01</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 2D UPS SHEET PLANS ==================== -->
+    <section id="tab-ups" class="tab-panel hidden flex-1 flex flex-col gap-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm flex flex-wrap items-center gap-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Production Sheet:</span>
+        <button data-ups="topKappa" class="ups-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition border bg-slate-900 text-amber-400 border-slate-900 shadow-sm">Top-KAPPA-01 <span class="font-mono-cad opacity-80 ml-1">(6 UPS)</span></button>
+        <button data-ups="botKappa" class="ups-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">Bottom-KAPPA-02 <span class="font-mono-cad opacity-75 ml-1">(5 UPS)</span></button>
+        <button data-ups="wrapper" class="ups-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">WR-01 Wrappers <span class="font-mono-cad opacity-75 ml-1">(2 Sets)</span></button>
+        <button data-ups="insert" class="ups-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">INS-DUPLEX-01 <span class="font-mono-cad opacity-75 ml-1">(2 Set UPS — Grey)</span></button>
+      </div>
+
+      <div class="flex-1 flex flex-col lg:flex-row gap-4">
+        <div id="ups-card" class="flex-1 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+            <div>
+              <h2 id="ups-title" class="text-sm font-bold text-slate-900">Top-KAPPA-01 — 6 UPS Sheet Nesting Plan</h2>
+              <p id="ups-subtitle" class="text-xs text-slate-500">White Back Kappa Board (1.5 mm, 750 GSM/mm) • 31 × 20.5 in</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="ups-badge" class="inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-mono-cad font-bold">834 Net Sheets / 5,000 Qty</span>
+              <button id="btn-ups-fit" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition" title="Fit Sheet to Screen">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                Fit to Screen
+              </button>
+              <button id="btn-ups-fullscreen" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition" title="Toggle Full Screen">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
+                <span>Full Screen</span>
+              </button>
+            </div>
+          </div>
+          <div id="ups-viewport" class="flex-1 w-full min-h-[480px] relative bg-slate-50/40 overflow-hidden cursor-grab active:cursor-grabbing"></div>
+        </div>
+
+        <aside class="w-full lg:w-80 shrink-0 flex flex-col gap-4">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Sheet Utilization &amp; Yield</h3>
+            <div class="mb-5 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-end justify-between mb-2">
+                <span class="text-xs font-semibold text-slate-600">Board Utilization</span>
+                <span id="ups-yield-pct" class="text-xl font-bold font-mono-cad text-amber-700">74.1%</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div id="ups-yield-bar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 74.1%"></div>
+              </div>
+              <p id="ups-waste-note" class="text-[11px] text-slate-500 mt-2">Trim &amp; Skeleton Waste: 25.9%</p>
+            </div>
+            <dl id="ups-metrics-list" class="space-y-2.5 text-xs"></dl>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: PROJECT SPEC SHEET & BOM ==================== -->
+    <section id="tab-spec" class="tab-panel hidden flex-1">
+      <div class="max-w-5xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden print-card">
+        <div class="p-6 sm:p-8 border-b border-slate-200 bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-2 text-xs font-mono-cad text-amber-400 uppercase tracking-wider mb-1">
+              <span>Packaging Engineering Specification &amp; BOM</span>
+              <span>•</span>
+              <span>Revision v1</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Kakada Premium Sweet Box</h2>
+            <p class="text-sm text-slate-300 mt-1">Customer: Kakada / Kakada Ramprasad • Top &amp; Bottom Rigid Kappa Box • Prepared: 06.10.2026</p>
+          </div>
+          <button onclick="window.print()" class="no-print inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-sm transition shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            Print / Save PDF Spec
+          </button>
+        </div>
+
+        <div class="p-6 sm:p-8 border-b border-slate-200">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Project Information</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><div class="text-slate-500 mb-0.5">Project Name</div><div class="font-bold text-slate-900">Kakada Premium Sweet Box</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><div class="text-slate-500 mb-0.5">Customer / Brand</div><div class="font-bold text-slate-900">Kakada / Kakada Ramprasad</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><div class="text-slate-500 mb-0.5">Finished Size (L×W×H)</div><div class="font-mono-cad font-bold text-slate-900">208 × 148 × 36 mm</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><div class="text-slate-500 mb-0.5">Order Quantity</div><div class="font-mono-cad font-bold text-amber-700">5,000 qty</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><div class="text-slate-500 mb-0.5">Box Type</div><div class="font-bold text-slate-900">Top &amp; Bottom Rigid Kappa</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><div class="text-slate-500 mb-0.5">Product Name</div><div class="font-bold text-slate-900">Sweet Box</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><div class="text-slate-500 mb-0.5">Revision / Version</div><div class="font-mono-cad font-bold text-slate-900">v1</div></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80"><div class="text-slate-500 mb-0.5">Prepared Date</div><div class="font-mono-cad font-bold text-slate-900">06.10.2026</div></div>
+          </div>
+        </div>
+
+        <div class="p-6 sm:p-8 border-b border-slate-200 overflow-x-auto">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Bill of Materials (BOM) &amp; Manufacturing Process</h3>
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 uppercase tracking-wider text-[11px]">
+                <th class="py-2.5 px-3 rounded-l-lg font-bold">Component ID</th>
+                <th class="py-2.5 px-3 font-bold">Material</th>
+                <th class="py-2.5 px-3 font-bold">Thickness / GSM</th>
+                <th class="py-2.5 px-3 font-bold">Sheet Size</th>
+                <th class="py-2.5 px-3 font-bold">UPS</th>
+                <th class="py-2.5 px-3 font-bold">Punching</th>
+                <th class="py-2.5 px-3 font-bold">Lamination</th>
+                <th class="py-2.5 px-3 font-bold">Printing</th>
+                <th class="py-2.5 px-3 rounded-r-lg font-bold text-right">Net Sheets (5,000)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-slate-800">
+              <tr class="hover:bg-slate-50/80">
+                <td class="py-3 px-3 font-mono-cad font-bold text-slate-900">Top-KAPPA-01</td>
+                <td class="py-3 px-3">White Back Kappa Board</td>
+                <td class="py-3 px-3 font-mono-cad">1.5 mm / 750 GSM</td>
+                <td class="py-3 px-3 font-mono-cad">31 × 20.5 in</td>
+                <td class="py-3 px-3 font-mono-cad font-semibold">6 UPS</td>
+                <td class="py-3 px-3">Yes</td>
+                <td class="py-3 px-3 text-slate-400">No</td>
+                <td class="py-3 px-3 text-slate-400">No</td>
+                <td class="py-3 px-3 font-mono-cad font-bold text-right text-amber-700">834</td>
+              </tr>
+              <tr class="hover:bg-slate-50/80">
+                <td class="py-3 px-3 font-mono-cad font-bold text-slate-900">Bottom-KAPPA-02</td>
+                <td class="py-3 px-3">White Back Kappa Board</td>
+                <td class="py-3 px-3 font-mono-cad">1.5 mm / 750 GSM</td>
+                <td class="py-3 px-3 font-mono-cad">31 × 20.5 in</td>
+                <td class="py-3 px-3 font-mono-cad font-semibold">5 UPS</td>
+                <td class="py-3 px-3">Yes</td>
+                <td class="py-3 px-3 text-slate-400">No</td>
+                <td class="py-3 px-3 text-slate-400">No</td>
+                <td class="py-3 px-3 font-mono-cad font-bold text-right text-amber-700">1,000</td>
+              </tr>
+              <tr class="hover:bg-slate-50/80">
+                <td class="py-3 px-3 font-mono-cad font-bold text-slate-900">WR-01</td>
+                <td class="py-3 px-3">Art Paper (Top &amp; Bot)</td>
+                <td class="py-3 px-3 font-mono-cad">128 GSM</td>
+                <td class="py-3 px-3 font-mono-cad">20 × 28 in</td>
+                <td class="py-3 px-3 font-mono-cad font-semibold">2 Sets</td>
+                <td class="py-3 px-3">Yes</td>
+                <td class="py-3 px-3 font-semibold text-emerald-700">Yes / Matt</td>
+                <td class="py-3 px-3 font-semibold text-emerald-700">Yes</td>
+                <td class="py-3 px-3 font-mono-cad font-bold text-right text-amber-700">2,500</td>
+              </tr>
+              <tr class="hover:bg-slate-50/80 bg-slate-50/60">
+                <td class="py-3 px-3 font-mono-cad font-bold text-slate-900">INS-DUPLEX-01</td>
+                <td class="py-3 px-3">Duplex Board (Twin Grey Trays)</td>
+                <td class="py-3 px-3 font-mono-cad">230 GSM</td>
+                <td class="py-3 px-3 font-mono-cad">30 × 20 in</td>
+                <td class="py-3 px-3 font-mono-cad font-semibold">2 Set UPS</td>
+                <td class="py-3 px-3">Yes</td>
+                <td class="py-3 px-3 font-semibold text-sky-700">Yes / Gloss</td>
+                <td class="py-3 px-3 text-slate-400">No</td>
+                <td class="py-3 px-3 font-mono-cad font-bold text-right text-amber-700">2,500</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+    <span id="toast-msg">Export complete</span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC: 3D HINGED RIGID BOX + TWIN GREY INSERTS + 2D CAD   -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. EXACT ENGINEERING SPECIFICATIONS
+    // =========================================================================
+    const COMPONENTS = {
+      topKappa: {
+        id: 'Top-KAPPA-01',
+        blankW: 256.75, blankH: 197.25, innerW: 212.4, innerH: 152.9, wall: 22.175
+      },
+      botKappa: {
+        id: 'Bottom-KAPPA-02',
+        blankW: 280.0, blankH: 220.0, innerW: 208.0, innerH: 148.0, wall: 36.0
+      },
+      wrapper: {
+        id: 'WR-01',
+        topW: 295.15, topH: 235.15, topWall: 22.175, topTurn: 19.2,
+        botW: 318.75, botH: 258.25, botWall: 36.0, botTurn: 19.125,
+        gap: 28
+      },
+      insert: {
+        id: 'INS-DUPLEX-01',
+        pieceW: 206.28, pieceH: 75.35, gap: 22
+      }
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2600);
+    }
+
+    // =========================================================================
+    // 2. 3D RIGID BOX & TWIN GREY INSERT FOLDING ENGINE (THREE.JS)
+    // =========================================================================
+    let scene, camera, renderer, controls;
+    let threeReady = false;
+    let assemblyGroup, topLidGroup, botBaseGroup, greyBackGroup, greyFrontGroup, guideLinesGroup;
+    let lidWalls = {}, botWalls = {}, greyBackWalls = {}, greyFrontWalls = {};
+    let kappaOuterMeshes = [], lidTopMesh = null;
+    let greyMeshes = [];
+
+    // 3D State — Default: Inside Box (Open Lid) so Grey Inserts sit 100% INSIDE Bottom Box!
+    let currentMatMode = 'artwork';
+    let state = {
+      lidOpen: 55,      // 0-100
+      sepGrey: 0,       // 0-100 (0 = seated strictly inside Bottom Kappa)
+      expTop: 0,        // 0-100
+      expGrey: 0,       // 0-100
+      expBot: 0,        // 0-100
+      expAll: 0         // 0-100
+    };
+    let isDemoPlaying = false, demoTime = 0;
+    let lidTexture = null;
+
+    function createKakadaLidTexture() {
+      if (lidTexture) return lidTexture;
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 736;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(512, 368, 80, 512, 368, 620);
+      grad.addColorStop(0, '#7a1b2e');
+      grad.addColorStop(1, '#520f1d');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(36, 36, c.width - 72, c.height - 72);
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(54, 54, c.width - 108, c.height - 108);
+
+      ctx.fillStyle = '#f3d77c';
+      ctx.font = 'bold 74px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('KAKADA RAMPRASAD', 512, 325);
+
+      ctx.fillStyle = '#e5c158';
+      ctx.font = '600 32px Inter, sans-serif';
+      ctx.fillText('—  PREMIUM SWEETS  —', 512, 395);
+
+      ctx.fillStyle = '#f8e7b5';
+      ctx.font = 'italic 24px Georgia, serif';
+      ctx.fillText('Handcrafted Traditional Mithai • 208 × 148 × 36 mm', 512, 465);
+
+      lidTexture = new THREE.CanvasTexture(c);
+      lidTexture.anisotropy = 4;
+      return lidTexture;
+    }
+
+    function getKappaMaterials(isLidTop = false) {
+      if (currentMatMode === 'wireframe') {
+        const col = isLidTop ? 0x3b82f6 : 0x14b8a6;
+        return new THREE.MeshBasicMaterial({ color: col, wireframe: true });
+      }
+      if (currentMatMode === 'kappa') {
+        return new THREE.MeshStandardMaterial({ color: 0xede6d6, roughness: 0.88, metalness: 0.02 });
+      }
+      // Kakada Matte Artwork: rich Maroon exterior (#6e1829) + warm Cream Kappa interior (#ede6d6)
+      const outerMat = isLidTop
+        ? new THREE.MeshStandardMaterial({ map: createKakadaLidTexture(), roughness: 0.72, metalness: 0.12 })
+        : new THREE.MeshStandardMaterial({ color: 0x6e1829, roughness: 0.74, metalness: 0.08 });
+      const innerMat = new THREE.MeshStandardMaterial({ color: 0xede6d6, roughness: 0.85, metalness: 0.02 });
+      return { outerMat, innerMat };
+    }
+
+    function getGreyInsertMaterials() {
+      if (currentMatMode === 'wireframe') {
+        const wf = new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true });
+        return { outerMat: wf, innerMat: wf };
+      }
+      // High-visibility Medium Architectural Slate Grey (NEVER white!)
+      const outerMat = new THREE.MeshStandardMaterial({
+        color: 0x788496,
+        roughness: 0.30,
+        metalness: 0.10
+      });
+      const innerMat = new THREE.MeshStandardMaterial({
+        color: 0x5f6b7c,
+        roughness: 0.42,
+        metalness: 0.06
+      });
+      return { outerMat, innerMat };
+    }
+
+    // Build a 1.5 mm thick hinged Kappa tray with STRICT OUTWARD-ONLY hinges
+    function buildHingedKappaTray(L, W, H, t, isLid) {
+      const group = new THREE.Group();
+      const walls = {};
+      const baseY = isLid ? -t / 2 : t / 2;
+
+      function makeBoardPanel(pw, pt, pd, isTopFace = false) {
+        const geo = new THREE.BoxGeometry(pw, pt, pd);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x6e1829 }));
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        mesh.userData = { isLid, isTopFace };
+        if (isTopFace) lidTopMesh = mesh;
+        else kappaOuterMeshes.push(mesh);
+
+        const edges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo),
+          new THREE.LineBasicMaterial({ color: 0x2a0a12, transparent: true, opacity: 0.30 })
+        );
+        mesh.add(edges);
+        return mesh;
+      }
+
+      // Main floor/ceiling panel (y = 0..t for bottom, -t..0 for top)
+      const mainPanel = makeBoardPanel(L, t, W, isLid);
+      mainPanel.position.y = baseY;
+      group.add(mainPanel);
+
+      // Front wall (+Z) — hinged strictly at outer perimeter edge
+      walls.front = new THREE.Group();
+      walls.front.position.set(0, baseY, W / 2 - t / 2);
+      group.add(walls.front);
+      const fw = makeBoardPanel(L, t, H, false);
+      fw.position.set(0, 0, H / 2);
+      walls.front.add(fw);
+
+      // Back wall (-Z)
+      walls.back = new THREE.Group();
+      walls.back.position.set(0, baseY, -(W / 2 - t / 2));
+      group.add(walls.back);
+      const bw = makeBoardPanel(L, t, H, false);
+      bw.position.set(0, 0, -H / 2);
+      walls.back.add(bw);
+
+      // Right wall (+X) — trimmed by 2*t in Z so corners meet cleanly without z-fighting
+      walls.right = new THREE.Group();
+      walls.right.position.set(L / 2 - t / 2, baseY, 0);
+      group.add(walls.right);
+      const rw = makeBoardPanel(H, t, W - 2 * t, false);
+      rw.position.set(H / 2, 0, 0);
+      walls.right.add(rw);
+
+      // Left wall (-X)
+      walls.left = new THREE.Group();
+      walls.left.position.set(-(L / 2 - t / 2), baseY, 0);
+      group.add(walls.left);
+      const lw = makeBoardPanel(H, t, W - 2 * t, false);
+      lw.position.set(-H / 2, 0, 0);
+      walls.left.add(lw);
+
+      return { group, walls };
+    }
+
+    // Build a Single Hinged Slate-Grey Duplex Insert Tray (200 x 69.5 x 31 mm)
+    // Includes 4 outward-folding outer walls + 1 hinged central cross-divider at X = 0!
+    function buildHingedGreyInsert(L, W, H, t) {
+      const group = new THREE.Group();
+      const walls = {};
+      const baseY = t / 2;
+
+      function makeGreyPanel(pw, pt, pd) {
+        const geo = new THREE.BoxGeometry(pw, pt, pd);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x788496 }));
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        greyMeshes.push(mesh);
+
+        // Razor-sharp dark charcoal (#1e2631) outlines on EVERY panel, wall & divider
+        const edge = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo),
+          new THREE.LineBasicMaterial({ color: 0x1e2631, transparent: true, opacity: 0.92 })
+        );
+        mesh.add(edge);
+        return mesh;
+      }
+
+      // Floor panel
+      const floor = makeGreyPanel(L, t, W);
+      floor.position.y = baseY;
+      group.add(floor);
+
+      // Front wall (+Z)
+      walls.front = new THREE.Group();
+      walls.front.position.set(0, baseY, W / 2 - t / 2);
+      group.add(walls.front);
+      const fw = makeGreyPanel(L, t, H);
+      fw.position.set(0, 0, H / 2);
+      walls.front.add(fw);
+
+      // Back wall (-Z)
+      walls.back = new THREE.Group();
+      walls.back.position.set(0, baseY, -(W / 2 - t / 2));
+      group.add(walls.back);
+      const bw = makeGreyPanel(L, t, H);
+      bw.position.set(0, 0, -H / 2);
+      walls.back.add(bw);
+
+      // Right wall (+X)
+      walls.right = new THREE.Group();
+      walls.right.position.set(L / 2 - t / 2, baseY, 0);
+      group.add(walls.right);
+      const rw = makeGreyPanel(H, t, W - 2 * t);
+      rw.position.set(H / 2, 0, 0);
+      walls.right.add(rw);
+
+      // Left wall (-X)
+      walls.left = new THREE.Group();
+      walls.left.position.set(-(L / 2 - t / 2), baseY, 0);
+      group.add(walls.left);
+      const lw = makeGreyPanel(H, t, W - 2 * t);
+      lw.position.set(-H / 2, 0, 0);
+      walls.left.add(lw);
+
+      // Central Cross-Divider at X = 0 (divides each tray into Left & Right sweet compartments)
+      walls.divider = new THREE.Group();
+      walls.divider.position.set(0, t, 0);
+      group.add(walls.divider);
+      const divMesh = makeGreyPanel(H - 0.1, t, W - 2.4 * t);
+      divMesh.position.set((H - 0.1) / 2, 0, 0);
+      walls.divider.add(divMesh);
+
+      return { group, walls };
+    }
+
+    function applyAllMaterials() {
+      const kMats = getKappaMaterials(false);
+      const lidMats = getKappaMaterials(true);
+      const gMats = getGreyInsertMaterials();
+
+      const applyKappaMesh = (mesh, isLidTop) => {
+        if (currentMatMode === 'wireframe' || currentMatMode === 'kappa') {
+          mesh.material = isLidTop ? lidMats : kMats;
+        } else {
+          const m = isLidTop ? lidMats : kMats;
+          // +y is interior for bottom base (cream), -y is interior for top lid (cream)
+          const topFace = mesh.userData.isLid ? m.outerMat : m.innerMat;
+          const botFace = mesh.userData.isLid ? m.innerMat : m.outerMat;
+          mesh.material = [m.outerMat, m.outerMat, topFace, botFace, m.outerMat, m.outerMat];
+        }
+      };
+
+      if (lidTopMesh) applyKappaMesh(lidTopMesh, true);
+      kappaOuterMeshes.forEach(m => applyKappaMesh(m, false));
+
+      greyMeshes.forEach(m => {
+        if (currentMatMode === 'wireframe') {
+          m.material = gMats.outerMat;
+        } else {
+          // +y is deeper contrasting grey (#5f6b7c), outer/walls are slate grey (#788496)
+          m.material = [gMats.outerMat, gMats.outerMat, gMats.innerMat, gMats.outerMat, gMats.outerMat, gMats.outerMat];
+        }
+      });
+    }
+
+    function init3D() {
+      if (threeReady) return;
+      threeReady = true;
+
+      const container = document.getElementById('three-container');
+      const w = container.clientWidth || 720;
+      const h = container.clientHeight || 480;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xeef2f7);
+
+      camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 600);
+      camera.position.set(22, 22, 26);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.target.set(0, 2.2, 0);
+      controls.minDistance = 10;
+      controls.maxDistance = 130;
+
+      // Soft Studio Lighting (Hemisphere + Directional + Ambient)
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.55));
+      scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.80);
+      keyLight.position.set(20, 36, 22);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 1024;
+      keyLight.shadow.mapSize.height = 1024;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.35);
+      fillLight.position.set(-22, 16, -18);
+      scene.add(fillLight);
+
+      // Ground Shadow Plane
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(240, 240),
+        new THREE.ShadowMaterial({ opacity: 0.13 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.05;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Scale: 1 unit = 10 mm
+      const K = 0.1;
+      const tKappa = 1.5 * K;   // 1.5 mm Kappa board
+      const tGrey = 0.5 * K;    // 0.5 mm Duplex board
+
+      // Master Assembly Group for dynamic Box3 Fit-to-Screen
+      assemblyGroup = new THREE.Group();
+      scene.add(assemblyGroup);
+
+      // 1) Bottom Kappa Base (Outer: 205 x 145 x 35 mm -> Inner Cavity: 202 x 142 x 33.5 mm)
+      const bot = buildHingedKappaTray(205 * K, 145 * K, 35 * K, tKappa, false);
+      botBaseGroup = bot.group;
+      botWalls = bot.walls;
+      assemblyGroup.add(botBaseGroup);
+
+      // 2) Twin Grey Inner Inserts (Each: 200 x 69.5 x 31 mm -> Combined: 200 x 140 x 31 mm)
+      //    Sits 100% INSIDE the 202 x 142 x 33.5 mm cavity with crisp double-wall seam at Z = 0!
+      const gBack = buildHingedGreyInsert(200 * K, 69.5 * K, 31 * K, tGrey);
+      greyBackGroup = gBack.group;
+      greyBackWalls = gBack.walls;
+      assemblyGroup.add(greyBackGroup);
+
+      const gFront = buildHingedGreyInsert(200 * K, 69.5 * K, 31 * K, tGrey);
+      greyFrontGroup = gFront.group;
+      greyFrontWalls = gFront.walls;
+      assemblyGroup.add(greyFrontGroup);
+
+      // 3) Top Kappa Lid (Outer: 208 x 148 x 24 mm — telescopes cleanly over 205 x 145 mm base)
+      const top = buildHingedKappaTray(208 * K, 148 * K, 24 * K, tKappa, true);
+      topLidGroup = top.group;
+      lidWalls = top.walls;
+      assemblyGroup.add(topLidGroup);
+
+      // 4) Faint Gold Dashed Alignment Guide Lines at the 4 corners
+      guideLinesGroup = new THREE.Group();
+      const lineMat = new THREE.LineDashedMaterial({ color: 0xd4af37, dashSize: 0.45, gapSize: 0.35, transparent: true, opacity: 0.65 });
+      [[-10.25, -7.25], [10.25, -7.25], [-10.25, 7.25], [10.25, 7.25]].forEach(([gx, gz]) => {
+        const gGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(gx, 0.2, gz),
+          new THREE.Vector3(gx, 14.5, gz)
+        ]);
+        const l = new THREE.Line(gGeo, lineMat);
+        l.computeLineDistances();
+        guideLinesGroup.add(l);
+      });
+      scene.add(guideLinesGroup);
+
+      applyAllMaterials();
+      update3DTransforms();
+      fitToScreen3D();
+      animate3D();
+
+      // Observe container resize for automatic 3D canvas + fit adjustment
+      if (window.ResizeObserver) {
+        new ResizeObserver(() => resize3D()).observe(container);
+      }
+    }
+
+    // Exact 3D Fit-to-Screen using live Box3 bounding volume
+    function fitToScreen3D() {
+      if (!threeReady || !assemblyGroup) return;
+      assemblyGroup.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(assemblyGroup);
+      if (box.isEmpty()) return;
+
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+
+      const vFov = THREE.MathUtils.degToRad(camera.fov);
+      const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+
+      // Bounding sphere / projected extents with ~18% breathing margin
+      const maxDimY = Math.max(size.y, size.z * 0.55);
+      const maxDimX = Math.max(size.x, size.z);
+      const distV = (maxDimY / 2) / Math.tan(vFov / 2);
+      const distH = (maxDimX / 2) / Math.tan(hFov / 2);
+      const dist = Math.max(distV, distH, box.getBoundingSphere(new THREE.Sphere()).radius / Math.sin(Math.min(vFov, hFov) / 2)) * 1.15;
+
+      const dir = new THREE.Vector3().subVectors(camera.position, controls.target);
+      if (dir.lengthSq() < 0.0001) dir.set(1, 0.9, 1.1);
+      dir.normalize();
+
+      controls.target.copy(center);
+      camera.position.copy(center).addScaledVector(dir, dist);
+      camera.updateProjectionMatrix();
+      controls.update();
+    }
+
+    function update3DTransforms() {
+      if (!threeReady) return;
+      const HALF_PI = Math.PI / 2;
+
+      const lid = state.lidOpen / 100;
+      const sepG = state.sepGrey / 100;
+      const eTop = state.expTop / 100;
+      const eGrey = state.expGrey / 100;
+      const eBot = state.expBot / 100;
+
+      // 1) Outward-only wall fold angles (0% expand = 90° vertical, 100% expand = 0° flat)
+      const botRad = (1 - eBot) * HALF_PI;
+      botWalls.front.rotation.x = -botRad;
+      botWalls.back.rotation.x = botRad;
+      botWalls.right.rotation.z = botRad;
+      botWalls.left.rotation.z = -botRad;
+
+      const topRad = (1 - eTop) * HALF_PI;
+      lidWalls.front.rotation.x = topRad;
+      lidWalls.back.rotation.x = -topRad;
+      lidWalls.right.rotation.z = -topRad;
+      lidWalls.left.rotation.z = topRad;
+
+      const greyRad = (1 - eGrey) * HALF_PI;
+      [greyBackWalls, greyFrontWalls].forEach(gw => {
+        gw.front.rotation.x = -greyRad;
+        gw.back.rotation.x = greyRad;
+        gw.right.rotation.z = greyRad;
+        gw.left.rotation.z = -greyRad;
+        // Center cross-divider stands at 90° (+Math.PI/2) when folded, lays flat (0°) when expanded
+        gw.divider.rotation.z = greyRad;
+      });
+
+      // 2) Strict Inside Placement + Zero-Collision Separation & Auto-Clearance
+      // Bottom Kappa rests at Y = 0 (floor top surface at Y = 0.15 = 1.5 mm)
+      botBaseGroup.position.set(0, 0, 0);
+
+      // Grey Inserts:
+      // When sepG = 0 & eGrey = 0: seated strictly INSIDE at Y = 0.18 (1.8 mm) and Z = ±3.525 (±35.25 mm)
+      // When sepG > 0 or eGrey > 0: auto-lift above 3.5 rim & separate along ±Z so unfolding walls NEVER collide!
+      const greyLift = Math.max(sepG * 5.2, eGrey * 6.2);
+      const greyZOffset = 3.525 + sepG * 3.6 + eGrey * 4.2;
+
+      greyBackGroup.position.set(0, 0.18 + greyLift, -greyZOffset);
+      greyFrontGroup.position.set(0, 0.18 + greyLift, greyZOffset);
+
+      // Top Kappa Lid:
+      // Closed resting height = 3.65 (36.5 mm, telescoping cleanly over 35 mm base)
+      const lidY = Math.max(
+        3.65 + lid * 9.5,
+        0.18 + greyLift + 4.8 * Math.max(eTop, eGrey, sepG > 0.05 ? 1 : 0)
+      );
+      topLidGroup.position.set(0, lidY, 0);
+      topLidGroup.rotation.set(0, 0, 0);
+
+      // Visibility toggles
+      topLidGroup.visible = document.getElementById('vis-top').checked;
+      botBaseGroup.visible = document.getElementById('vis-bot').checked;
+      greyBackGroup.visible = document.getElementById('vis-grey1').checked;
+      greyFrontGroup.visible = document.getElementById('vis-grey2').checked;
+      guideLinesGroup.visible = document.getElementById('vis-guides').checked && (lid > 0.05 || greyLift > 0.5);
+    }
+
+    function syncSlidersUI() {
+      document.getElementById('slider-lid').value = state.lidOpen;
+      document.getElementById('val-lid').textContent = `${Math.round(state.lidOpen)}%`;
+      document.getElementById('slider-sep-grey').value = state.sepGrey;
+      document.getElementById('val-sep-grey').textContent = `${Math.round(state.sepGrey)}%`;
+      document.getElementById('slider-exp-all').value = state.expAll;
+      document.getElementById('val-exp-all').textContent = `${Math.round(state.expAll)}%`;
+      document.getElementById('slider-exp-top').value = state.expTop;
+      document.getElementById('val-exp-top').textContent = `${Math.round(state.expTop)}%`;
+      document.getElementById('slider-exp-grey').value = state.expGrey;
+      document.getElementById('val-exp-grey').textContent = `${Math.round(state.expGrey)}%`;
+      document.getElementById('slider-exp-bot').value = state.expBot;
+      document.getElementById('val-exp-bot').textContent = `${Math.round(state.expBot)}%`;
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      if (isDemoPlaying) {
+        demoTime += 0.010;
+        const cycle = demoTime % (Math.PI * 2);
+        // Smooth choreography: Closed -> Open Lid (Grey Inside) -> Separate Grey -> Expand All Flat -> Closed
+        const p1 = Math.max(0, Math.min(1, Math.sin(cycle) * 1.45));
+        const p2 = Math.max(0, Math.min(1, Math.sin(cycle - 0.85) * 1.45));
+        const p3 = Math.max(0, Math.min(1, Math.sin(cycle - 1.7) * 1.5));
+        state.lidOpen = p1 * 80;
+        state.sepGrey = p2 * 85;
+        state.expTop = p3 * 100;
+        state.expGrey = p3 * 100;
+        state.expBot = p3 * 100;
+        state.expAll = p3 * 100;
+        syncSlidersUI();
+        update3DTransforms();
+      }
+      if (controls) controls.update();
+      if (renderer && scene && camera) renderer.render(scene, camera);
+    }
+
+    function resize3D() {
+      if (!threeReady) return;
+      const c = document.getElementById('three-container');
+      if (c.clientWidth > 0 && c.clientHeight > 0) {
+        camera.aspect = c.clientWidth / c.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(c.clientWidth, c.clientHeight);
+      }
+    }
+    window.addEventListener('resize', resize3D);
+
+    function stopDemo() {
+      if (isDemoPlaying) {
+        isDemoPlaying = false;
+        document.getElementById('icon-play').classList.remove('hidden');
+        document.getElementById('icon-pause').classList.add('hidden');
+        document.getElementById('label-play').textContent = 'Play Demo';
+      }
+    }
+
+    document.getElementById('slider-lid').addEventListener('input', e => { stopDemo(); state.lidOpen = +e.target.value; syncSlidersUI(); update3DTransforms(); });
+    document.getElementById('slider-sep-grey').addEventListener('input', e => { stopDemo(); state.sepGrey = +e.target.value; syncSlidersUI(); update3DTransforms(); });
+    document.getElementById('slider-exp-top').addEventListener('input', e => { stopDemo(); state.expTop = +e.target.value; syncSlidersUI(); update3DTransforms(); });
+    document.getElementById('slider-exp-grey').addEventListener('input', e => { stopDemo(); state.expGrey = +e.target.value; syncSlidersUI(); update3DTransforms(); });
+    document.getElementById('slider-exp-bot').addEventListener('input', e => { stopDemo(); state.expBot = +e.target.value; syncSlidersUI(); update3DTransforms(); });
+    document.getElementById('slider-exp-all').addEventListener('input', e => {
+      stopDemo();
+      const v = +e.target.value;
+      state.expAll = v; state.expTop = v; state.expGrey = v; state.expBot = v;
+      if (v > 5) { state.lidOpen = Math.max(state.lidOpen, Math.round(v * 0.75)); state.sepGrey = Math.max(state.sepGrey, Math.round(v * 0.65)); }
+      syncSlidersUI();
+      update3DTransforms();
+    });
+
+    // Quick Preset Buttons
+    const PRESETS = {
+      insideOpen:   { lidOpen: 55, sepGrey: 0,  expAll: 0,   expTop: 0,   expGrey: 0,   expBot: 0 },
+      closed:       { lidOpen: 0,  sepGrey: 0,  expAll: 0,   expTop: 0,   expGrey: 0,   expBot: 0 },
+      separateGrey: { lidOpen: 75, sepGrey: 85, expAll: 0,   expTop: 0,   expGrey: 0,   expBot: 0 },
+      expandAll:    { lidOpen: 80, sepGrey: 75, expAll: 100, expTop: 100, expGrey: 100, expBot: 100 }
+    };
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopDemo();
+        Object.assign(state, PRESETS[btn.dataset.preset]);
+        syncSlidersUI();
+        update3DTransforms();
+        document.querySelectorAll('.preset-btn').forEach(b => {
+          b.className = 'preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition';
+        });
+        btn.className = 'preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 border border-slate-900 text-amber-400 shadow-sm transition';
+      });
+    });
+
+    document.getElementById('btn-play-demo').addEventListener('click', () => {
+      isDemoPlaying = !isDemoPlaying;
+      document.getElementById('icon-play').classList.toggle('hidden', isDemoPlaying);
+      document.getElementById('icon-pause').classList.toggle('hidden', !isDemoPlaying);
+      document.getElementById('label-play').textContent = isDemoPlaying ? 'Pause Demo' : 'Play Demo';
+    });
+
+    document.getElementById('btn-3d-fit').addEventListener('click', () => {
+      resize3D();
+      fitToScreen3D();
+    });
+
+    // Material Finish Switcher
+    document.querySelectorAll('.mat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentMatMode = btn.dataset.mat;
+        document.querySelectorAll('.mat-btn').forEach(b => {
+          b.classList.remove('border-2', 'border-amber-500', 'bg-amber-50/50');
+          b.classList.add('border', 'border-slate-200');
+        });
+        btn.classList.remove('border', 'border-slate-200');
+        btn.classList.add('border-2', 'border-amber-500', 'bg-amber-50/50');
+        applyAllMaterials();
+      });
+    });
+
+    // Camera Presets
+    const CAM_PRESETS = {
+      iso:   { pos: [22, 22, 26], target: [0, 2.2, 0] },
+      top:   { pos: [0, 38, 0.1], target: [0, 1.5, 0] },
+      front: { pos: [0, 7, 36],   target: [0, 2.5, 0] },
+      side:  { pos: [36, 7, 0],   target: [0, 2.5, 0] },
+      reset: { pos: [22, 22, 26], target: [0, 2.2, 0] }
+    };
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!threeReady) return;
+        const p = CAM_PRESETS[btn.dataset.cam] || CAM_PRESETS.iso;
+        camera.position.set(...p.pos);
+        controls.target.set(...p.target);
+        controls.update();
+      });
+    });
+
+    ['vis-top', 'vis-bot', 'vis-grey1', 'vis-grey2', 'vis-guides'].forEach(id => {
+      document.getElementById(id).addEventListener('change', update3DTransforms);
+    });
+
+    // =========================================================================
+    // 3. 2D DIELINE CAD & DXF EXPORT (WITH HIGH-VISIBILITY GREY INSERTS)
+    // =========================================================================
+    function buildKappaTrayGeo(W, H, wall, ox = 0, oy = 0) {
+      const pts = [
+        [ox + wall, oy], [ox + W - wall, oy], [ox + W - wall, oy + wall],
+        [ox + W, oy + wall], [ox + W, oy + H - wall], [ox + W - wall, oy + H - wall],
+        [ox + W - wall, oy + H], [ox + wall, oy + H], [ox + wall, oy + H - wall],
+        [ox, oy + H - wall], [ox, oy + wall], [ox + wall, oy + wall], [ox + wall, oy]
+      ];
+      const cutSegs = [];
+      for (let i = 0; i < pts.length - 1; i++) cutSegs.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
+      const creaseSegs = [
+        [ox + wall, oy + wall, ox + W - wall, oy + wall],
+        [ox + W - wall, oy + wall, ox + W - wall, oy + H - wall],
+        [ox + W - wall, oy + H - wall, ox + wall, oy + H - wall],
+        [ox + wall, oy + H - wall, ox + wall, oy + wall]
+      ];
+      const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ') + ' Z';
+      return { pathD, cutSegs, creaseSegs };
+    }
+
+    function buildInsertGeo(W, H, ox = 0, oy = 0) {
+      const m = 15.0; // Perimeter fold flange
+      const pts = [
+        [ox, oy], [ox + W, oy], [ox + W, oy + H], [ox, oy + H], [ox, oy]
+      ];
+      const cutSegs = [];
+      for (let i = 0; i < pts.length - 1; i++) cutSegs.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
+      const creaseSegs = [
+        // Inner tray floor crease rectangle
+        [ox + m, oy + m, ox + W - m, oy + m],
+        [ox + W - m, oy + m, ox + W - m, oy + H - m],
+        [ox + W - m, oy + H - m, ox + m, oy + H - m],
+        [ox + m, oy + H - m, ox + m, oy + m],
+        // Center cross-divider crease
+        [ox + W / 2, oy + m, ox + W / 2, oy + H - m]
+      ];
+      const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ') + ' Z';
+      return { pathD, cutSegs, creaseSegs };
+    }
+
+    function getActiveDielineData(compKey) {
+      if (compKey === 'topKappa') {
+        const c = COMPONENTS.topKappa;
+        const g = buildKappaTrayGeo(c.blankW, c.blankH, c.wall, 0, 0);
+        return {
+          paths: [g.pathD], cutSegs: g.cutSegs, creaseSegs: g.creaseSegs,
+          totalW: c.blankW, totalH: c.blankH, fill: '#ffffff',
+          status: `Top-KAPPA-01 • Blank: ${c.blankW} × ${c.blankH} mm • Inner: ${c.innerW} × ${c.innerH} mm • Wall: 22.175 mm`,
+          labels: [
+            { x: c.blankW / 2, y: c.blankH / 2 - 4, text: 'TOP KAPPA LID PANEL', size: 7.5, bold: true },
+            { x: c.blankW / 2, y: c.blankH / 2 + 6, text: `${c.innerW} × ${c.innerH} mm (1.5 mm Board)`, size: 5.5, mono: true },
+            { x: c.blankW / 2, y: c.wall / 2 + 2, text: 'WALL (22.18)', size: 4.6, mono: true },
+            { x: c.blankW / 2, y: c.blankH - c.wall / 2 + 2, text: 'WALL (22.18)', size: 4.6, mono: true }
+          ],
+          dimsH: [
+            { x1: 0, x2: c.blankW, y: c.blankH + 14, label: `${c.blankW} mm` },
+            { x1: c.wall, x2: c.blankW - c.wall, y: -12, label: `${c.innerW} mm` }
+          ],
+          dimsV: [
+            { x: c.blankW + 14, y1: 0, y2: c.blankH, label: `${c.blankH} mm` },
+            { x: -12, y1: c.wall, y2: c.blankH - c.wall, label: `${c.innerH} mm` }
+          ]
+        };
+      }
+      if (compKey === 'botKappa') {
+        const c = COMPONENTS.botKappa;
+        const g = buildKappaTrayGeo(c.blankW, c.blankH, c.wall, 0, 0);
+        return {
+          paths: [g.pathD], cutSegs: g.cutSegs, creaseSegs: g.creaseSegs,
+          totalW: c.blankW, totalH: c.blankH, fill: '#ffffff',
+          status: `Bottom-KAPPA-02 • Blank: ${c.blankW} × ${c.blankH} mm • Inner: ${c.innerW} × ${c.innerH} mm • Wall: 36.0 mm`,
+          labels: [
+            { x: c.blankW / 2, y: c.blankH / 2 - 4, text: 'BOTTOM KAPPA BASE PANEL', size: 8, bold: true },
+            { x: c.blankW / 2, y: c.blankH / 2 + 7, text: `${c.innerW} × ${c.innerH} mm (1.5 mm Board)`, size: 5.8, mono: true },
+            { x: c.blankW / 2, y: c.wall / 2 + 2, text: 'WALL (36.0)', size: 5, mono: true },
+            { x: c.blankW / 2, y: c.blankH - c.wall / 2 + 2, text: 'WALL (36.0)', size: 5, mono: true }
+          ],
+          dimsH: [
+            { x1: 0, x2: c.blankW, y: c.blankH + 15, label: `${c.blankW} mm` },
+            { x1: c.wall, x2: c.blankW - c.wall, y: -13, label: `${c.innerW} mm` }
+          ],
+          dimsV: [
+            { x: c.blankW + 15, y1: 0, y2: c.blankH, label: `${c.blankH} mm` },
+            { x: -13, y1: c.wall, y2: c.blankH - c.wall, label: `${c.innerH} mm` }
+          ]
+        };
+      }
+      if (compKey === 'wrapper') {
+        const c = COMPONENTS.wrapper;
+        const gTop = buildWrapperGeo(c.topW, c.topH, c.topWall, c.topTurn, 0, 0);
+        const botOx = c.topW + c.gap;
+        const gBot = buildWrapperGeo(c.botW, c.botH, c.botWall, c.botTurn, botOx, 0);
+        const totalW = botOx + c.botW;
+        const totalH = Math.max(c.topH, c.botH);
+        return {
+          paths: [gTop.pathD, gBot.pathD],
+          cutSegs: [...gTop.cutSegs, ...gBot.cutSegs],
+          creaseSegs: [...gTop.creaseSegs, ...gBot.creaseSegs],
+          totalW, totalH, fill: '#fffbeb',
+          status: `WR-01 (128 GSM Matt Art Paper) • Top: ${c.topW}×${c.topH} mm | Bottom: ${c.botW}×${c.botH} mm`,
+          labels: [
+            { x: c.topW / 2, y: c.topH / 2 - 4, text: 'TOP WRAPPER (WR-01)', size: 11, bold: true },
+            { x: c.topW / 2, y: c.topH / 2 + 12, text: `${c.topW} × ${c.topH} mm`, size: 8.5, mono: true },
+            { x: botOx + c.botW / 2, y: c.botH / 2 - 4, text: 'BOTTOM WRAPPER (WR-01)', size: 11, bold: true },
+            { x: botOx + c.botW / 2, y: c.botH / 2 + 12, text: `${c.botW} × ${c.botH} mm`, size: 8.5, mono: true }
+          ],
+          dimsH: [
+            { x1: 0, x2: c.topW, y: -16, label: `${c.topW} mm` },
+            { x1: botOx, x2: totalW, y: -16, label: `${c.botW} mm` }
+          ],
+          dimsV: [
+            { x: -16, y1: 0, y2: c.topH, label: `${c.topH} mm` },
+            { x: totalW + 16, y1: 0, y2: c.botH, label: `${c.botH} mm` }
+          ]
+        };
+      }
+      // insert (INS-DUPLEX-01 Twin Grey Trays)
+      const c = COMPONENTS.insert;
+      const g1 = buildInsertGeo(c.pieceW, c.pieceH, 0, 0);
+      const oy2 = c.pieceH + c.gap;
+      const g2 = buildInsertGeo(c.pieceW, c.pieceH, 0, oy2);
+      const totalH = oy2 + c.pieceH;
+      return {
+        paths: [g1.pathD, g2.pathD],
+        cutSegs: [...g1.cutSegs, ...g2.cutSegs],
+        creaseSegs: [...g1.creaseSegs, ...g2.creaseSegs],
+        totalW: c.pieceW, totalH, fill: '#cbd5e1',
+        status: `INS-DUPLEX-01 (230 GSM Gloss Duplex — Twin Grey Trays) • Each: ${c.pieceW} × ${c.pieceH} mm`,
+        labels: [
+          { x: c.pieceW / 2, y: c.pieceH / 2 - 2, text: 'BACK GREY TRAY #1 (INS-DUPLEX-01)', size: 6.2, bold: true },
+          { x: c.pieceW / 2, y: c.pieceH / 2 + 7, text: `${c.pieceW} × ${c.pieceH} mm • Center Divider`, size: 4.8, mono: true },
+          { x: c.pieceW / 2, y: oy2 + c.pieceH / 2 - 2, text: 'FRONT GREY TRAY #2 (INS-DUPLEX-01)', size: 6.2, bold: true },
+          { x: c.pieceW / 2, y: oy2 + c.pieceH / 2 + 7, text: `${c.pieceW} × ${c.pieceH} mm • Center Divider`, size: 4.8, mono: true }
+        ],
+        dimsH: [
+          { x1: 0, x2: c.pieceW, y: -12, label: `${c.pieceW} mm` },
+          { x1: 0, x2: c.pieceW, y: totalH + 14, label: `${c.pieceW} mm` }
+        ],
+        dimsV: [
+          { x: c.pieceW + 13, y1: 0, y2: c.pieceH, label: `${c.pieceH} mm` },
+          { x: c.pieceW + 13, y1: oy2, y2: totalH, label: `${c.pieceH} mm` }
+        ]
+      };
+    }
+
+    let activeComp = 'topKappa';
+    let cadScale = 1.0, cadTx = 0, cadTy = 0, cadFitScale = 1.0;
+    let isPanning = false, panStart = { x: 0, y: 0 };
+
+    function applyDielineTransform() {
+      const g = document.getElementById('dieline-content');
+      if (g) g.setAttribute('transform', `translate(${cadTx.toFixed(2)}, ${cadTy.toFixed(2)}) scale(${cadScale.toFixed(4)})`);
+      const pct = Math.round((cadScale / (cadFitScale || 1)) * 100);
+      document.getElementById('zoom-readout').textContent = `${pct}%`;
+    }
+
+    function fitToScreen2D() {
+      const vpEl = document.getElementById('dieline-viewport');
+      const g = document.getElementById('dieline-content');
+      if (!vpEl || !g) return;
+      const cw = vpEl.clientWidth;
+      const ch = vpEl.clientHeight;
+      if (cw <= 0 || ch <= 0) return;
+
+      let bbox;
+      try {
+        bbox = g.getBBox();
+      } catch (e) {
+        bbox = null;
+      }
+      const data = getActiveDielineData(activeComp);
+      if (!bbox || bbox.width <= 0 || bbox.height <= 0) {
+        bbox = { x: -24, y: -24, width: data.totalW + 64, height: data.totalH + 64 };
+      }
+
+      const pad = 32;
+      const availW = Math.max(40, cw - pad * 2);
+      const availH = Math.max(40, ch - pad * 2);
+      cadScale = Math.min(availW / bbox.width, availH / bbox.height);
+      cadFitScale = cadScale;
+      cadTx = (cw - bbox.width * cadScale) / 2 - bbox.x * cadScale;
+      cadTy = (ch - bbox.height * cadScale) / 2 - bbox.y * cadScale;
+      applyDielineTransform();
+    }
+
+    function renderDielineSVG() {
+      const data = getActiveDielineData(activeComp);
+      const showCut = document.getElementById('toggle-cut').checked;
+      const showCrease = document.getElementById('toggle-crease').checked;
+      const showDims = document.getElementById('toggle-dims').checked;
+      const showLabels = document.getElementById('toggle-labels').checked;
+      const showBleed = document.getElementById('toggle-bleed').checked;
+      const showGrid = document.getElementById('toggle-grid').checked;
+
+      document.getElementById('cad-status-text').innerHTML = data.status;
+      const fsTitle = document.getElementById('dieline-fs-title');
+      if (fsTitle) fsTitle.textContent = `2D Dieline CAD — ${data.status}`;
+
+      const sw = Math.max(0.7, data.totalW / 320);
+
+      const dimH = d => {
+        const mid = (d.x1 + d.x2) / 2, fs = Math.max(4.8, data.totalW / 62);
+        return `<g stroke="#475569" stroke-width="${sw * 0.6}" fill="#1e293b"><line x1="${d.x1}" y1="${d.y}" x2="${d.x2}" y2="${d.y}" /><rect x="${mid - fs * 3.2}" y="${d.y - fs * 0.85}" width="${fs * 6.4}" height="${fs * 1.5}" fill="#f8fafc" stroke="none" rx="1.5" /><text x="${mid}" y="${d.y + fs * 0.32}" text-anchor="middle" font-size="${fs}" font-family="JetBrains Mono, monospace" font-weight="600" stroke="none">${d.label}</text></g>`;
+      };
+      const dimV = d => {
+        const mid = (d.y1 + d.y2) / 2, fs = Math.max(4.8, data.totalW / 62);
+        return `<g stroke="#475569" stroke-width="${sw * 0.6}" fill="#1e293b"><line x1="${d.x}" y1="${d.y1}" x2="${d.x}" y2="${d.y2}" /><g transform="translate(${d.x}, ${mid}) rotate(-90)"><rect x="${-fs * 3.2}" y="${-fs * 0.85}" width="${fs * 6.4}" height="${fs * 1.5}" fill="#f8fafc" stroke="none" rx="1.5" /><text x="0" y="${fs * 0.32}" text-anchor="middle" font-size="${fs}" font-family="JetBrains Mono, monospace" font-weight="600" stroke="none">${d.label}</text></g></g>`;
+      };
+
+      document.getElementById('dieline-viewport').innerHTML = `
+      <svg id="dieline-svg" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" class="absolute inset-0 w-full h-full block select-none">
+        <defs><pattern id="cad-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e2e8f0" stroke-width="1"/></pattern></defs>
+        ${showGrid ? `<rect width="100%" height="100%" fill="url(#cad-grid)" />` : ''}
+        <g id="dieline-content">
+          ${showBleed ? data.paths.map(p => `<path d="${p}" fill="none" stroke="#0ea5e9" stroke-width="6" stroke-linejoin="round" opacity="0.22" />`).join('') : ''}
+          ${data.paths.map(p => `<path d="${p}" fill="${data.fill}" stroke="none" />`).join('')}
+          ${showCrease ? `<g stroke="#dc2626" stroke-width="${sw * 0.9}" stroke-dasharray="${sw * 4},${sw * 2.5}">${data.creaseSegs.map(c => `<line x1="${c[0]}" y1="${c[1]}" x2="${c[2]}" y2="${c[3]}" />`).join('')}</g>` : ''}
+          ${showCut ? data.paths.map(p => `<path d="${p}" fill="none" stroke="#1e3a5f" stroke-width="${sw * 1.2}" stroke-linejoin="round" />`).join('') : ''}
+          ${showLabels ? `<g text-anchor="middle" pointer-events="none">${data.labels.map(l => `<text x="${l.x}" y="${l.y}" font-size="${l.size}" font-weight="${l.bold ? '700' : '600'}" font-family="${l.mono ? 'JetBrains Mono, monospace' : 'Inter, sans-serif'}" fill="${l.bold ? '#0f172a' : '#334155'}">${l.text}</text>`).join('')}</g>` : ''}
+          ${showDims ? `<g>${data.dimsH.map(dimH).join('')}${data.dimsV.map(dimV).join('')}</g>` : ''}
+        </g>
+      </svg>`;
+
+      requestAnimationFrame(() => fitToScreen2D());
+    }
+
+    document.querySelectorAll('.comp-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeComp = btn.dataset.comp;
+        document.querySelectorAll('.comp-btn').forEach(b => b.className = 'comp-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100');
+        btn.className = 'comp-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition border bg-slate-900 text-amber-400 border-slate-900 shadow-sm';
+        renderDielineSVG();
+      });
+    });
+
+    const vp = document.getElementById('dieline-viewport');
+    vp.addEventListener('wheel', e => {
+      e.preventDefault();
+      const rect = vp.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.14 : 0.88;
+      const newScale = Math.min(cadFitScale * 6, Math.max(cadFitScale * 0.25, cadScale * factor));
+      const ratio = newScale / cadScale;
+      cadTx = mx - (mx - cadTx) * ratio;
+      cadTy = my - (my - cadTy) * ratio;
+      cadScale = newScale;
+      applyDielineTransform();
+    }, { passive: false });
+
+    vp.addEventListener('mousedown', e => { isPanning = true; panStart = { x: e.clientX - cadTx, y: e.clientY - cadTy }; });
+    window.addEventListener('mousemove', e => { if (!isPanning) return; cadTx = e.clientX - panStart.x; cadTy = e.clientY - panStart.y; applyDielineTransform(); });
+    window.addEventListener('mouseup', () => { isPanning = false; });
+
+    function zoom2DBy(factor) {
+      const cw = vp.clientWidth / 2, ch = vp.clientHeight / 2;
+      const newScale = Math.min(cadFitScale * 6, Math.max(cadFitScale * 0.25, cadScale * factor));
+      const ratio = newScale / cadScale;
+      cadTx = cw - (cw - cadTx) * ratio;
+      cadTy = ch - (ch - cadTy) * ratio;
+      cadScale = newScale;
+      applyDielineTransform();
+    }
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => zoom2DBy(1.22));
+    document.getElementById('btn-zoom-out').addEventListener('click', () => zoom2DBy(0.82));
+    document.getElementById('btn-zoom-fit').addEventListener('click', () => fitToScreen2D());
+    document.getElementById('btn-dieline-fs-fit').addEventListener('click', () => fitToScreen2D());
+    ['toggle-cut', 'toggle-crease', 'toggle-dims', 'toggle-labels', 'toggle-bleed', 'toggle-grid'].forEach(id => document.getElementById(id).addEventListener('change', renderDielineSVG));
+
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => {
+        if (!document.getElementById('tab-dieline').classList.contains('hidden')) {
+          fitToScreen2D();
+        }
+      }).observe(vp);
+    }
+
+    document.getElementById('btn-download-svg').addEventListener('click', () => {
+      const g = document.getElementById('dieline-content'); if (!g) return;
+      const bbox = g.getBBox();
+      const pad = 16;
+      const exportSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(bbox.x - pad).toFixed(2)} ${(bbox.y - pad).toFixed(2)} ${(bbox.width + pad * 2).toFixed(2)} ${(bbox.height + pad * 2).toFixed(2)}">${g.innerHTML}</svg>`;
+      const compId = COMPONENTS[activeComp].id;
+      const blob = new Blob([exportSvg], { type: 'image/svg+xml;charset=utf-8' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Kakada_${compId}_Dieline.svg`; a.click();
+      URL.revokeObjectURL(a.href); showToast(`Exported ${compId} SVG Dieline`);
+    });
+
+    document.getElementById('btn-download-dxf').addEventListener('click', () => {
+      const data = getActiveDielineData(activeComp), compId = COMPONENTS[activeComp].id;
+      const dxf = ['0','SECTION','2','HEADER','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','TABLES','0','TABLE','2','LAYER','70','2','0','LAYER','2','CUT','70','0','62','5','6','CONTINUOUS','0','LAYER','2','CREASE','70','0','62','1','6','CONTINUOUS','0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES'];
+      const flipY = y => (data.totalH - y).toFixed(4);
+      data.cutSegs.forEach(([x1,y1,x2,y2]) => dxf.push('0','LINE','8','CUT','62','5','10',x1.toFixed(4),'20',flipY(y1),'30','0.0','11',x2.toFixed(4),'21',flipY(y2),'31','0.0'));
+      data.creaseSegs.forEach(([x1,y1,x2,y2]) => dxf.push('0','LINE','8','CREASE','62','1','10',x1.toFixed(4),'20',flipY(y1),'30','0.0','11',x2.toFixed(4),'21',flipY(y2),'31','0.0'));
+      dxf.push('0','ENDSEC','0','EOF');
+      const blob = new Blob([dxf.join('\n')], { type: 'application/dxf' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Kakada_${compId}_Dieline.dxf`; a.click();
+      URL.revokeObjectURL(a.href); showToast(`Exported ${compId} AutoCAD DXF (CUT + CREASE)`);
+    });
+
+    // =========================================================================
+    // 4. 2D UPS SHEET PLANS (4 MATERIALS)
+    // =========================================================================
+    const UPS_PLANS = {
+      topKappa: {
+        title: 'Top-KAPPA-01 — 6 UPS Sheet Nesting Plan',
+        subtitle: 'White Back Kappa Board (1.5 mm, 750 GSM/mm) • 31 × 20.5 in (787.4 × 520.7 mm)',
+        sheetIn: '31 × 20.5 in', sheetW: 787.4, sheetH: 520.7, upsLabel: '6 UPS (3 × 2)', netSheets: 834,
+        pieceDesc: '256.75 × 197.25 mm', finish: 'Punching: Yes | Print: No | Lam: No', fill: '#ffffff',
+        buildPieces: () => {
+          const pw = 256.75, ph = 197.25, ox = (787.4 - (3 * pw + 8)) / 2, oy = (520.7 - (2 * ph + 8)) / 2, arr = [];
+          for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) arr.push({ x: ox + c * (pw + 4), y: oy + r * (ph + 8), w: pw, h: ph, type: 'kappa', wall: 22.175, label: `TOP #${r * 3 + c + 1}` });
+          return arr;
+        },
+        usedArea: 6 * (256.75 * 197.25 - 4 * 22.175 * 22.175)
+      },
+      botKappa: {
+        title: 'Bottom-KAPPA-02 — 5 UPS Optimal Mixed Nesting Plan',
+        subtitle: 'White Back Kappa Board (1.5 mm, 750 GSM/mm) • 31 × 20.5 in (787.4 × 520.7 mm)',
+        sheetIn: '31 × 20.5 in', sheetW: 787.4, sheetH: 520.7, upsLabel: '5 UPS (Mixed)', netSheets: 1000,
+        pieceDesc: '280.0 × 220.0 mm', finish: 'Punching: Yes | Print: No | Lam: No', fill: '#ffffff',
+        buildPieces: () => [
+          { x: 3.7, y: 38, w: 280, h: 220, type: 'kappa', wall: 36, label: 'BOT #1' },
+          { x: 285.7, y: 38, w: 280, h: 220, type: 'kappa', wall: 36, label: 'BOT #2' },
+          { x: 3.7, y: 262, w: 280, h: 220, type: 'kappa', wall: 36, label: 'BOT #3' },
+          { x: 285.7, y: 262, w: 280, h: 220, type: 'kappa', wall: 36, label: 'BOT #4' },
+          { x: 567.7, y: 120.35, w: 216, h: 280, type: 'kappa', wall: 36, label: 'BOT #5 (90°)' }
+        ],
+        usedArea: 5 * (280 * 220 - 4 * 36 * 36)
+      },
+      wrapper: {
+        title: 'WR-01 — 2 Sets (Top & Bottom) Art Paper Nesting Plan',
+        subtitle: 'Art Paper 128 GSM (Matt Lamination, Printed) • 20 × 28 in (711.2 × 508.0 mm)',
+        sheetIn: '28 × 20 in', sheetW: 711.2, sheetH: 508.0, upsLabel: '2 Sets (4 pcs)', netSheets: 2500,
+        pieceDesc: 'Top 295.15×235.15 | Bot 318.75×258.25', finish: 'Punching: Yes | Print: Yes | Lam: Matt', fill: '#fffbeb',
+        buildPieces: () => [
+          { x: 32, y: 8, w: 295.15, h: 235.15, type: 'wrap', wall: 22.175, turn: 19.2, label: 'TOP WRAP #1' },
+          { x: 384, y: 8, w: 295.15, h: 235.15, type: 'wrap', wall: 22.175, turn: 19.2, label: 'TOP WRAP #2' },
+          { x: 20, y: 246, w: 318.75, h: 258.25, type: 'wrap', wall: 36, turn: 19.125, label: 'BOT WRAP #1' },
+          { x: 372, y: 246, w: 318.75, h: 258.25, type: 'wrap', wall: 36, turn: 19.125, label: 'BOT WRAP #2' }
+        ],
+        usedArea: 2 * (295.15 * 235.15 * 0.86) + 2 * (318.75 * 258.25 * 0.84)
+      },
+      insert: {
+        title: 'INS-DUPLEX-01 — 2 Set UPS Twin Grey Inserts Plan',
+        subtitle: 'Duplex Board 230 GSM (Gloss Lamination) • 30 × 20 in (762.0 × 508.0 mm)',
+        sheetIn: '30 × 20 in', sheetW: 762.0, sheetH: 508.0, upsLabel: '2 Set UPS (4 Trays)', netSheets: 2500,
+        pieceDesc: '206.28 × 75.35 mm (×2 per box)', finish: 'Punching: Yes | Print: No | Lam: Gloss', fill: '#cbd5e1',
+        buildPieces: () => {
+          const pw = 206.28, ph = 75.35, gapX = 24, gapY = 22;
+          const ox = (762.0 - (2 * pw + gapX)) / 2;
+          const oy = (508.0 - (2 * ph + gapY)) / 2;
+          return [
+            { x: ox, y: oy, w: pw, h: ph, type: 'insert', label: 'SET 1 — BACK GREY' },
+            { x: ox + pw + gapX, y: oy, w: pw, h: ph, type: 'insert', label: 'SET 2 — BACK GREY' },
+            { x: ox, y: oy + ph + gapY, w: pw, h: ph, type: 'insert', label: 'SET 1 — FRONT GREY' },
+            { x: ox + pw + gapX, y: oy + ph + gapY, w: pw, h: ph, type: 'insert', label: 'SET 2 — FRONT GREY' }
+          ];
+        },
+        usedArea: 4 * (206.28 * 75.35)
+      }
+    };
+
+    let activeUpsKey = 'topKappa';
+    let upsScale = 1.0, upsTx = 0, upsTy = 0, upsFitScale = 1.0;
+    let isUpsPanning = false, upsPanStart = { x: 0, y: 0 };
+
+    function applyUPSTransform() {
+      const g = document.getElementById('ups-content');
+      if (g) g.setAttribute('transform', `translate(${upsTx.toFixed(2)}, ${upsTy.toFixed(2)}) scale(${upsScale.toFixed(4)})`);
+    }
+
+    function fitToScreenUPS() {
+      const vpEl = document.getElementById('ups-viewport');
+      const g = document.getElementById('ups-content');
+      if (!vpEl || !g) return;
+      const cw = vpEl.clientWidth;
+      const ch = vpEl.clientHeight;
+      if (cw <= 0 || ch <= 0) return;
+
+      let bbox;
+      try { bbox = g.getBBox(); } catch (e) { bbox = null; }
+      const plan = UPS_PLANS[activeUpsKey];
+      if (!bbox || bbox.width <= 0 || bbox.height <= 0) {
+        bbox = { x: -40, y: -40, width: plan.sheetW + 80, height: plan.sheetH + 80 };
+      }
+
+      const pad = 28;
+      const availW = Math.max(40, cw - pad * 2);
+      const availH = Math.max(40, ch - pad * 2);
+      upsScale = Math.min(availW / bbox.width, availH / bbox.height);
+      upsFitScale = upsScale;
+      upsTx = (cw - bbox.width * upsScale) / 2 - bbox.x * upsScale;
+      upsTy = (ch - bbox.height * upsScale) / 2 - bbox.y * upsScale;
+      applyUPSTransform();
+    }
+
+    function renderUPSPlan(key) {
+      activeUpsKey = key;
+      const plan = UPS_PLANS[key];
+      document.getElementById('ups-title').textContent = plan.title;
+      document.getElementById('ups-subtitle').textContent = plan.subtitle;
+      document.getElementById('ups-badge').textContent = `${plan.netSheets.toLocaleString()} Net Sheets / 5,000 Qty`;
+
+      const pieces = plan.buildPieces();
+      let shapes = '';
+      pieces.forEach(p => {
+        const g = p.type === 'kappa' ? buildKappaTrayGeo(p.w, p.h, p.wall, p.x, p.y) : p.type === 'wrap' ? buildWrapperGeo(p.w, p.h, p.wall, p.turn, p.x, p.y) : buildInsertGeo(p.w, p.h, p.x, p.y);
+        shapes += `<g><path d="${g.pathD}" fill="${plan.fill}" stroke="#1e3a5f" stroke-width="1.6" stroke-linejoin="round" /><g stroke="#dc2626" stroke-width="1.0" stroke-dasharray="4,2.5">${g.creaseSegs.map(c => `<line x1="${c[0]}" y1="${c[1]}" x2="${c[2]}" y2="${c[3]}" />`).join('')}</g><text x="${p.x + p.w / 2}" y="${p.y + p.h / 2 + 4}" text-anchor="middle" font-size="12" font-family="JetBrains Mono, monospace" font-weight="700" fill="#1e293b">${p.label}</text></g>`;
+      });
+
+      document.getElementById('ups-viewport').innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" class="absolute inset-0 w-full h-full block select-none">
+        <g id="ups-content">
+          <rect x="0" y="0" width="${plan.sheetW}" height="${plan.sheetH}" fill="#f8fafc" stroke="#334155" stroke-width="2.2" rx="3" />
+          ${shapes}
+          <text x="${plan.sheetW / 2}" y="-14" text-anchor="middle" font-size="16" font-family="JetBrains Mono, monospace" font-weight="700" fill="#0f172a">${plan.sheetIn.split('×')[0].trim()} in (${plan.sheetW.toFixed(1)} mm)</text>
+          <text x="-18" y="${plan.sheetH / 2}" text-anchor="middle" font-size="16" font-family="JetBrains Mono, monospace" font-weight="700" fill="#0f172a" transform="rotate(-90 -18 ${plan.sheetH / 2})">${plan.sheetIn.split('×')[1].replace('in', '').trim()} in (${plan.sheetH.toFixed(1)} mm)</text>
+        </g>
+      </svg>`;
+
+      requestAnimationFrame(() => fitToScreenUPS());
+
+      const utilPct = Math.min(99, (plan.usedArea / (plan.sheetW * plan.sheetH)) * 100);
+      document.getElementById('ups-yield-pct').textContent = `${utilPct.toFixed(1)}%`;
+      document.getElementById('ups-yield-bar').style.width = `${utilPct.toFixed(1)}%`;
+      document.getElementById('ups-waste-note').textContent = `Trim & Skeleton Waste: ${(100 - utilPct).toFixed(1)}%`;
+      document.getElementById('ups-metrics-list').innerHTML = `
+        <div class="flex justify-between py-1.5 border-b border-slate-100"><dt class="text-slate-500">Sheet Size</dt><dd class="font-mono-cad font-semibold text-slate-900">${plan.sheetIn}</dd></div>
+        <div class="flex justify-between py-1.5 border-b border-slate-100"><dt class="text-slate-500">Metric Size</dt><dd class="font-mono-cad font-semibold text-slate-900">${plan.sheetW} × ${plan.sheetH} mm</dd></div>
+        <div class="flex justify-between py-1.5 border-b border-slate-100"><dt class="text-slate-500">UPS per Sheet</dt><dd class="font-mono-cad font-bold text-amber-700">${plan.upsLabel}</dd></div>
+        <div class="flex justify-between py-1.5 border-b border-slate-100"><dt class="text-slate-500">Net Sheets (5,000)</dt><dd class="font-mono-cad font-bold text-slate-900">${plan.netSheets.toLocaleString()}</dd></div>
+        <div class="flex justify-between py-1.5"><dt class="text-slate-500">Process</dt><dd class="font-medium text-slate-700 text-right">${plan.finish}</dd></div>`;
+    }
+
+    document.querySelectorAll('.ups-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ups-btn').forEach(b => b.className = 'ups-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100');
+        btn.className = 'ups-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition border bg-slate-900 text-amber-400 border-slate-900 shadow-sm';
+        renderUPSPlan(btn.dataset.ups);
+      });
+    });
+
+    const upsVp = document.getElementById('ups-viewport');
+    upsVp.addEventListener('wheel', e => {
+      e.preventDefault();
+      const rect = upsVp.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.14 : 0.88;
+      const newScale = Math.min(upsFitScale * 5, Math.max(upsFitScale * 0.3, upsScale * factor));
+      const ratio = newScale / upsScale;
+      upsTx = mx - (mx - upsTx) * ratio;
+      upsTy = my - (my - upsTy) * ratio;
+      upsScale = newScale;
+      applyUPSTransform();
+    }, { passive: false });
+    upsVp.addEventListener('mousedown', e => { isUpsPanning = true; upsPanStart = { x: e.clientX - upsTx, y: e.clientY - upsTy }; });
+    window.addEventListener('mousemove', e => { if (!isUpsPanning) return; upsTx = e.clientX - upsPanStart.x; upsTy = e.clientY - upsPanStart.y; applyUPSTransform(); });
+    window.addEventListener('mouseup', () => { isUpsPanning = false; });
+
+    document.getElementById('btn-ups-fit').addEventListener('click', () => fitToScreenUPS());
+
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => {
+        if (!document.getElementById('tab-ups').classList.contains('hidden')) {
+          fitToScreenUPS();
+        }
+      }).observe(upsVp);
+    }
+
+    // =========================================================================
+    // 5. HYBRID FULL SCREEN CONTROLLER (NATIVE + CSS OVERLAY FALLBACK)
+    // =========================================================================
+    let activeOverlayFS = null; // { el, btn, onAfterResize, extraBar }
+
+    function setFSButtonLabel(btn, isFS) {
+      if (!btn) return;
+      const span = btn.querySelector('span');
+      if (span) span.textContent = isFS ? 'Exit Full Screen' : 'Full Screen';
+    }
+
+    function exitAllFullScreen() {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      if (activeOverlayFS) {
+        const { el, btn, onAfterResize, extraBar } = activeOverlayFS;
+        el.classList.remove('cad-fullscreen-overlay');
+        if (extraBar) extraBar.classList.add('hidden');
+        setFSButtonLabel(btn, false);
+        activeOverlayFS = null;
+        requestAnimationFrame(() => setTimeout(onAfterResize, 60));
+      }
+    }
+
+    function toggleFullScreen(el, btn, onAfterResize, extraBar = null) {
+      const isNativeFS = document.fullscreenElement === el;
+      const isOverlayFS = el.classList.contains('cad-fullscreen-overlay');
+
+      if (isNativeFS || isOverlayFS) {
+        exitAllFullScreen();
+        return;
+      }
+
+      // Try native Fullscreen API first, fall back to full-viewport CSS overlay
+      const enterOverlay = () => {
+        el.classList.add('cad-fullscreen-overlay');
+        if (extraBar) extraBar.classList.remove('hidden');
+        setFSButtonLabel(btn, true);
+        activeOverlayFS = { el, btn, onAfterResize, extraBar };
+        requestAnimationFrame(() => setTimeout(onAfterResize, 60));
+      };
+
+      if (el.requestFullscreen) {
+        el.requestFullscreen().then(() => {
+          if (extraBar) extraBar.classList.remove('hidden');
+          setFSButtonLabel(btn, true);
+          el._fsMeta = { btn, onAfterResize, extraBar };
+          requestAnimationFrame(() => setTimeout(onAfterResize, 60));
+        }).catch(() => enterOverlay());
+      } else {
+        enterOverlay();
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      const fsEl = document.fullscreenElement;
+      if (!fsEl) {
+        // Native fullscreen exited — restore all buttons & refit
+        [
+          { el: document.getElementById('three-card'), btn: document.getElementById('btn-3d-fullscreen'), fn: () => { resize3D(); fitToScreen3D(); } },
+          { el: document.getElementById('dieline-card'), btn: document.getElementById('btn-dieline-fullscreen'), fn: () => fitToScreen2D(), bar: document.getElementById('dieline-fs-bar') },
+          { el: document.getElementById('ups-card'), btn: document.getElementById('btn-ups-fullscreen'), fn: () => fitToScreenUPS() }
+        ].forEach(item => {
+          if (item.bar) item.bar.classList.add('hidden');
+          setFSButtonLabel(item.btn, false);
+          requestAnimationFrame(() => setTimeout(item.fn, 60));
+        });
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && activeOverlayFS) exitAllFullScreen();
+    });
+
+    document.getElementById('btn-3d-fullscreen').addEventListener('click', () => {
+      toggleFullScreen(
+        document.getElementById('three-card'),
+        document.getElementById('btn-3d-fullscreen'),
+        () => { resize3D(); fitToScreen3D(); }
+      );
+    });
+
+    document.getElementById('btn-dieline-fullscreen').addEventListener('click', () => {
+      toggleFullScreen(
+        document.getElementById('dieline-card'),
+        document.getElementById('btn-dieline-fullscreen'),
+        () => fitToScreen2D(),
+        document.getElementById('dieline-fs-bar')
+      );
+    });
+    document.getElementById('btn-dieline-fs-exit').addEventListener('click', () => exitAllFullScreen());
+
+    document.getElementById('btn-ups-fullscreen').addEventListener('click', () => {
+      toggleFullScreen(
+        document.getElementById('ups-card'),
+        document.getElementById('btn-ups-fullscreen'),
+        () => fitToScreenUPS()
+      );
+    });
+
+    // =========================================================================
+    // 6. TAB SWITCHING & BOOT
+    // =========================================================================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.className = 'tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-slate-700/60');
+        btn.className = 'tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 bg-amber-500 text-slate-950 shadow-sm';
+
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${target}`).classList.remove('hidden');
+
+        if (target === '3d') {
+          init3D();
+          requestAnimationFrame(() => setTimeout(() => { resize3D(); fitToScreen3D(); }, 40));
+        } else if (target === 'dieline') {
+          requestAnimationFrame(() => setTimeout(() => fitToScreen2D(), 40));
+        } else if (target === 'ups') {
+          requestAnimationFrame(() => setTimeout(() => fitToScreenUPS(), 40));
+        }
+      });
+    });
+
+    window.onload = function () {
+      init3D();
+      renderDielineSVG();
+      renderUPSPlan('topKappa');
+    };
+  </script>
+</body>
+</html>
