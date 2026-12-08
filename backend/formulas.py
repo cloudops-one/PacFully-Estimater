@@ -12,8 +12,15 @@ FORMULA_DEFINITIONS = {
     },
     "kappa_complete_total_cost": {
         "group": "Base Material", "title": "Complete Base Material Total Cost",
-        "description": "Calculates the full Base Material cost in one expression: required sheets including wastage, sheet area, effective GSM, kilograms, and material rate.",
-        "default_expression": "(ceil(quantity / ups) + ceil(ceil(quantity / ups) * wastage_percent / 100)) * (sheet_length_mm / 25.4) * (sheet_width_mm / 25.4) * 0.00064516 * (gsm_at_1mm * thickness_mm) / 1000 * rate_per_kg",
+        "description": "Calculates the full Base Material cost in one expression using Excel CEILING(value, 5) rounding for sheets.",
+        "human_formula": [
+            "Theoretical sheets = Order quantity ÷ Units per sheet",
+            "Total sheets = CEILING(Theoretical sheets × (1 + Wastage %) + 0, 5)  — rounded up to nearest 5",
+            "Sheet area (m²) = Sheet L (in) × Sheet W (in) × 0.00064516",
+            "Material GSM = GSM at 1 mm × Thickness (mm)",
+            "Total cost = Total sheets × Sheet area × Material GSM ÷ 1,000 × Rate per kg",
+        ],
+        "default_expression": "ceiling(quantity / ups * (1 + wastage_percent / 100), 5) * (sheet_length_mm / 25.4) * (sheet_width_mm / 25.4) * 0.00064516 * (gsm_at_1mm * thickness_mm) / 1000 * rate_per_kg",
         "variables": {
             "quantity": "Order quantity",
             "ups": "Units produced per sheet",
@@ -38,22 +45,22 @@ FORMULA_DEFINITIONS = {
         "variables": {"sheet_area_m2": "Sheet area in square metres", "effective_gsm": "Effective GSM"},
     },
     "kappa_base_sheets": {
-        "group": "Insert", "title": "Base Sheets",
-        "description": "Order quantity divided by sheets per box, rounded up.",
+        "group": "Insert", "title": "Base (Theoretical) Sheets",
+        "description": "Order quantity divided by sheets per box. CEILING to nearest 5 is applied at the total-sheets level.",
         "default_expression": "ceil(quantity / ups)",
         "variables": {"quantity": "Order quantity", "ups": "Units produced per sheet"},
     },
     "kappa_wastage_sheets": {
         "group": "Insert", "title": "Wastage Sheets",
-        "description": "Base sheets multiplied by wastage percentage, rounded up.",
+        "description": "Wastage derived from theoretical sheets. Final total uses CEILING(theoretical × (1+scrap%), 5).",
         "default_expression": "ceil(base_sheets * wastage_percent / 100)",
         "variables": {"base_sheets": "Base sheet count", "wastage_percent": "Wastage percentage"},
     },
     "kappa_final_sheets": {
-        "group": "Insert", "title": "Final Sheets",
-        "description": "Base sheets plus wastage sheets.",
-        "default_expression": "base_sheets + wastage_sheets",
-        "variables": {"base_sheets": "Base sheet count", "wastage_sheets": "Wastage sheet count"},
+        "group": "Insert", "title": "Final Sheets (Excel CEILING to 5)",
+        "description": "Total sheets = CEILING(theoretical × (1 + wastage%), 5) matching Excel workbook.",
+        "default_expression": "ceiling(base_sheets * (1 + wastage_percent / 100), 5)",
+        "variables": {"base_sheets": "Theoretical sheets (qty/ups)", "wastage_percent": "Wastage percentage"},
     },
     "kappa_total_kg": {
         "group": "Insert", "title": "Total KG",
@@ -75,8 +82,20 @@ FORMULA_DEFINITIONS = {
     },
     "insert_complete_total_cost": {
         "group": "Insert", "title": "Complete Insert Total Cost",
-        "description": "One formula for board inserts and foam inserts. pricing_method: 0 board, 1 thickness-based, 2 fixed per insert, 3 per kg.",
-        "default_expression": "(ceil(quantity / ups) + ceil(ceil(quantity / ups) * wastage_percent / 100)) * (sheet_length_mm / 25.4) * (sheet_width_mm / 25.4) * 0.00064516 * gsm / 1000 * rate_per_kg if pricing_method == 0 else rate_per_10mm * thickness_mm / 10 * pieces_per_box * quantity if pricing_method == 1 else rate_per_piece * pieces_per_box * quantity if pricing_method == 2 else weight_g_per_piece / 1000 * rate_per_kg * pieces_per_box * quantity",
+        "description": "One formula for board inserts and foam inserts. pricing_method: 0 board, 1 thickness-based, 2 fixed per insert, 3 per kg. Board inserts use CEILING(theoretical × (1+scrap%), 5).",
+        "human_formula": [
+            "Method 0 — Board insert",
+            "Total sheets = CEILING(Order quantity / UPS × (1 + Wastage %), 5)",
+            "Sheet area (m²) = Sheet L (in) × Sheet W (in) × 0.00064516",
+            "Total cost = Total sheets × Sheet area × GSM ÷ 1,000 × Rate per kg",
+            "Method 1 — Thickness-based foam",
+            "Total cost = (Thickness (mm) ÷ 10) × Rate per 10 mm × Pieces per box × Order quantity",
+            "Method 2 — Fixed-rate foam",
+            "Total cost = Rate per piece × Pieces per box × Order quantity",
+            "Method 3 — Weight-based foam",
+            "Total cost = (Weight per piece (g) ÷ 1,000) × Rate per kg × Pieces per box × Order quantity",
+        ],
+        "default_expression": "ceiling(quantity / ups * (1 + wastage_percent / 100), 5) * (sheet_length_mm / 25.4) * (sheet_width_mm / 25.4) * 0.00064516 * gsm / 1000 * rate_per_kg if pricing_method == 0 else rate_per_10mm * thickness_mm / 10 * pieces_per_box * quantity if pricing_method == 1 else rate_per_piece * pieces_per_box * quantity if pricing_method == 2 else weight_g_per_piece / 1000 * rate_per_kg * pieces_per_box * quantity",
         "variables": {"pricing_method": "0 board, 1 thickness-based foam, 2 fixed-rate foam, 3 weight-based foam", "quantity": "Order quantity", "ups": "Units produced per sheet", "wastage_percent": "Wastage percentage", "sheet_length_mm": "Sheet length in millimetres", "sheet_width_mm": "Sheet width in millimetres", "gsm": "Insert GSM", "rate_per_kg": "Effective rate per kilogram", "rate_per_10mm": "Foam rate per 10 mm", "thickness_mm": "Foam thickness in millimetres", "pieces_per_box": "Insert pieces per box", "rate_per_piece": "Fixed cost per insert", "weight_g_per_piece": "Insert weight in grams"},
     },
     "foam_insert_thickness_total_cost": {
@@ -104,27 +123,27 @@ FORMULA_DEFINITIONS = {
         "variables": {"total_kg": "Total wrapper weight in kilograms", "rate_per_kg": "Effective rate per kilogram"},
     },
     "wrapper_base_sheets": {
-        "group": "Wrapper", "title": "Base Sheets",
-        "description": "Order quantity divided by sheets per box, rounded up.",
+        "group": "Wrapper", "title": "Theoretical Sheets",
+        "description": "Order quantity divided by sheets per box.",
         "default_expression": "ceil(quantity / ups)",
         "variables": {"quantity": "Order quantity", "ups": "Units produced per sheet"},
     },
     "wrapper_wastage_sheets": {
         "group": "Wrapper", "title": "Wastage Sheets",
-        "description": "Base sheets multiplied by wastage percentage, rounded up.",
+        "description": "Theoretical sheets multiplied by wastage percentage.",
         "default_expression": "ceil(base_sheets * wastage_percent / 100)",
-        "variables": {"base_sheets": "Base sheet count", "wastage_percent": "Wastage percentage"},
+        "variables": {"base_sheets": "Theoretical sheet count", "wastage_percent": "Wastage percentage"},
     },
     "wrapper_final_sheets": {
-        "group": "Wrapper", "title": "Final Sheets",
-        "description": "Base sheets plus wastage and make-ready sheets.",
-        "default_expression": "base_sheets + wastage_sheets + make_ready_sheets",
-        "variables": {"base_sheets": "Base sheet count", "wastage_sheets": "Wastage sheet count", "make_ready_sheets": "Make-ready sheet count"},
+        "group": "Wrapper", "title": "Final Sheets (Excel CEILING to 5)",
+        "description": "CEILING(theoretical × (1 + wastage%) + make-ready, 5) matching Excel workbook.",
+        "default_expression": "ceiling(base_sheets * (1 + wastage_percent / 100) + make_ready_sheets, 5)",
+        "variables": {"base_sheets": "Theoretical sheets (qty/ups)", "wastage_percent": "Wastage percentage", "make_ready_sheets": "Make-ready sheet count"},
     },
     "wrapper_kg_per_sheet": {
         "group": "Wrapper", "title": "KG per Sheet",
-        "description": "Sheet dimensions and GSM converted to kilograms.",
-        "default_expression": "sheet_length_mm * sheet_width_mm * gsm / 1000000000",
+        "description": "Sheet dimensions in inches × 0.00064516 (m²/sq.in) × GSM ÷ 1000, matching Excel formula.",
+        "default_expression": "(sheet_length_mm / 25.4) * (sheet_width_mm / 25.4) * 0.00064516 * gsm / 1000",
         "variables": {"sheet_length_mm": "Sheet length in millimetres", "sheet_width_mm": "Sheet width in millimetres", "gsm": "Wrapper GSM"},
     },
     "wrapper_total_kg": {
@@ -141,8 +160,14 @@ FORMULA_DEFINITIONS = {
     },
     "wrapper_complete_total_cost": {
         "group": "Wrapper", "title": "Complete Wrapper Total Cost",
-        "description": "One formula for base sheets, wastage, make-ready sheets, sheet weight, and the effective rate.",
-        "default_expression": "(ceil(quantity / ups) + ceil(ceil(quantity / ups) * wastage_percent / 100) + make_ready_sheets) * sheet_length_mm * sheet_width_mm * gsm / 1000000000 * rate_per_kg",
+        "description": "Uses Excel CEILING(theoretical × (1+scrap%) + make_ready, 5) for total sheets, then L(in) × W(in) × 0.00064516 for sheet area.",
+        "human_formula": [
+            "Theoretical sheets = Order quantity ÷ Units per sheet",
+            "Total sheets = CEILING(Theoretical sheets × (1 + Wastage %) + Make-ready, 5)  — rounded up to nearest 5",
+            "Sheet area (m²) = Sheet L (in) × Sheet W (in) × 0.00064516",
+            "Total cost = Total sheets × Sheet area × GSM ÷ 1,000 × Rate per kg",
+        ],
+        "default_expression": "ceiling(quantity / ups * (1 + wastage_percent / 100) + make_ready_sheets, 5) * (sheet_length_mm / 25.4) * (sheet_width_mm / 25.4) * 0.00064516 * gsm / 1000 * rate_per_kg",
         "variables": {"quantity": "Order quantity", "ups": "Units produced per sheet", "wastage_percent": "Wastage percentage", "make_ready_sheets": "Make-ready sheet count", "sheet_length_mm": "Sheet length in millimetres", "sheet_width_mm": "Sheet width in millimetres", "gsm": "Wrapper GSM", "rate_per_kg": "Effective rate per kilogram"},
     },
     "printing_total_cost": {
@@ -154,6 +179,11 @@ FORMULA_DEFINITIONS = {
     "printing_complete_total_cost": {
         "group": "Printing", "title": "Complete Printing Total Cost",
         "description": "First-tier rate plus additional-sheet charges above 1,000 sheets.",
+        "human_formula": [
+            "If input sheets are 1,000 or fewer: Total cost = Rate for the first 1,000 sheets",
+            "If input sheets exceed 1,000: Extra sheets = Input sheets − 1,000",
+            "Total cost = Rate for the first 1,000 sheets + (Extra sheets × Additional rate per sheet)",
+        ],
         "default_expression": "first_rate if input_sheets <= 1000 else first_rate + (input_sheets - 1000) * additional_rate",
         "variables": {"first_rate": "Rate for the first 1,000 sheets", "input_sheets": "Number of wrapper sheets", "additional_rate": "Rate per sheet after the first 1,000"},
     },
@@ -172,6 +202,11 @@ FORMULA_DEFINITIONS = {
     "lamination_complete_total_cost": {
         "group": "Lamination", "title": "Complete Lamination Total Cost",
         "description": "Sheet area multiplied by the selected rate per 100 square inches and processed sheet count.",
+        "human_formula": [
+            "Area factor = Sheet length (in) × Sheet width (in) ÷ 100",
+            "Cost per sheet = Area factor × Rate per 100 sq. in.",
+            "Total cost = Cost per sheet × Number of sheets",
+        ],
         "default_expression": "sheet_length_in * sheet_width_in * rate_per_100_sq_in / 100 * input_sheets",
         "variables": {"sheet_length_in": "Sheet length in inches", "sheet_width_in": "Sheet width in inches", "rate_per_100_sq_in": "Rate per 100 square inches", "input_sheets": "Number of sheets processed"},
     },
@@ -184,6 +219,11 @@ FORMULA_DEFINITIONS = {
     "glue_total_cost": {
         "group": "Glue", "title": "Total Cost",
         "description": "Sum of glue component costs for the order.",
+        "human_formula": [
+            "Glue weight per box (kg) = Glue area (sq. in.) × 0.00064516 × Glue GSM ÷ 1,000",
+            "Cost per glue component = Glue weight per box × Rate per kg × Order quantity",
+            "Total glue cost = Add the cost of all glue components",
+        ],
         "default_expression": "sum(component_costs)",
         "variables": {"component_costs": "Order cost for each glue component"},
     },
@@ -201,25 +241,63 @@ FORMULA_DEFINITIONS = {
     },
     "punching_complete_total_cost": {
         "group": "Punching", "title": "Complete Punching Total Cost",
-        "description": "Uses final wrapper sheets for Wrapper material, otherwise order quantity, then applies production and setup hours.",
-        "default_expression": "((wrapper_final_sheets if is_wrapper else quantity) / speed + setup_hours) * machine_rate",
+        "description": "Uses final wrapper sheets for Wrapper material, otherwise order quantity. Production hours rounded up to nearest 0.25 hours (Excel CEILING to 0.25).",
+        "human_formula": [
+            "Input quantity = Final wrapper sheets for Wrapper punching; otherwise use order quantity",
+            "Production hours = CEILING(Input quantity ÷ Machine speed, 0.25)  — rounded to nearest 0.25 hr",
+            "Total hours = Production hours + Setup hours",
+            "Total cost = Total hours × Machine rate per hour",
+        ],
+        "default_expression": "(ceiling((wrapper_final_sheets if is_wrapper else quantity) / speed, 0.25) + setup_hours) * machine_rate",
         "variables": {"wrapper_final_sheets": "Final wrapper sheet count", "is_wrapper": "Whether the material is Wrapper", "quantity": "Order quantity", "speed": "Machine sheets per hour", "setup_hours": "Setup hours", "machine_rate": "Machine rate per hour"},
     },
     "embellishments_complete_total_cost": {
         "group": "Embellishments", "title": "Complete Embellishments Total Cost",
         "description": "One formula for legacy area pricing and routed Foiling, surface-finishing, and direct per-box processes. pricing_method: 0 legacy, 1 Foiling, 2 surface finishing, 3 direct per-box.",
+        "human_formula": [
+            "Method 0 — Legacy area pricing",
+            "Area cost = (Area (sq. in.) × Rate per sq. in.) + Setup cost",
+            "Total cost = The greater of Area cost or Minimum cost",
+            "Method 1 — Foiling",
+            "Foil cost per box = Foil area (sq. in.) × Rate per 100 sq. in. ÷ 100",
+            "Cost per box = The greater of Foil cost per box or Minimum cost per box",
+            "Total cost = Cost per box × Order quantity",
+            "Note: The current Foiling calculation does not add a separate setup fee",
+            "Method 2 — Surface finishing (Spot UV / Drip-Off)",
+            "Cost per sheet = (Sheet length (in) × Sheet width (in) ÷ 100) × Rate per 100 sq. in.",
+            "Total cost = Cost per sheet × Number of sheets",
+            "Method 3 — Direct per-box",
+            "Total cost = Rate per box × Order quantity",
+        ],
         "default_expression": "max(area_sq_in * rate_per_sq_in + setup_cost, minimum_cost) if pricing_method == 0 else max(area_sq_in * rate_per_100_sq_in / 100, minimum_cost) * quantity if pricing_method == 1 else sheet_length_in * sheet_width_in * rate_per_100_sq_in / 100 * input_sheets if pricing_method == 2 else rate_per_box * quantity",
         "variables": {"pricing_method": "0 legacy area, 1 Foiling, 2 surface finishing, 3 direct per-box", "area_sq_in": "Component area in square inches", "rate_per_sq_in": "Legacy rate per square inch", "setup_cost": "Legacy setup cost", "minimum_cost": "Minimum cost per box or tool minimum", "rate_per_100_sq_in": "Rate per 100 square inches", "quantity": "Order quantity", "sheet_length_in": "Sheet length in inches", "sheet_width_in": "Sheet width in inches", "input_sheets": "Number of sheets processed", "rate_per_box": "Direct cost per box"},
     },
     "tooling_complete_total_cost": {
         "group": "Tooling / Dies", "title": "Complete Tooling / Die Total Cost",
         "description": "One formula for fixed Punching Die rates and area-based Emboss/Deboss or Foil Stamp dies. pricing_method: 0 fixed die rate, 1 area-based die.",
+        "human_formula": [
+            "Method 0 — Fixed punching die: Total cost = Fixed die rate",
+            "Method 1 — Area-based die: Total cost = Die area (sq. cm) × Rate per sq. cm",
+        ],
         "default_expression": "fixed_die_rate if pricing_method == 0 else area_sq_cm * rate_per_sq_cm",
         "variables": {"pricing_method": "0 fixed Punching Die rate, 1 area-based die", "fixed_die_rate": "Configured nearest-size Punching Die rate", "area_sq_cm": "Die area in square centimetres", "rate_per_sq_cm": "Configured rate per square centimetre"},
     },
     "conversion_complete_total_cost": {
         "group": "Conversion", "title": "Complete Conversion Total Cost",
         "description": "One formula for Contract, Automatic Kappa, Semi Automatic Kappa, and side-pasting paths. pricing_method: 0 contract, 1 automatic, 2 semi automatic, 3 side pasting.",
+        "human_formula": [
+            "Method 0 — Contract: Total cost = Order quantity × Contract rate per box",
+            "Method 1 — Automatic Kappa",
+            "Production hours = (Order quantity ÷ Boxes per hour) × 2",
+            "Production cost = Production hours × Machine rate per hour",
+            "Setup cost = Setup hours × 2 × Setup rate per hour",
+            "Total cost = Production cost + Setup cost",
+            "Method 2 — Semi-automatic Kappa",
+            "Production hours = (Order quantity ÷ Boxes per hour) × 2",
+            "Hourly labour cost = (Number of workers × Monthly salary) ÷ (Working days × Hours per day)",
+            "Total cost = Production hours × Hourly labour cost",
+            "Method 3 — Side pasting: Total cost = Order quantity × Side-pasting rate per box",
+        ],
         "default_expression": "contract_rate_per_box * quantity if pricing_method == 0 else (quantity / automatic_boxes_per_hour * 2) * automatic_machine_rate + automatic_setup_hours * 2 * automatic_setup_rate if pricing_method == 1 else semi_workers * (monthly_salary / (working_days * hours_per_day)) * (quantity / semi_boxes_per_hour * 2) if pricing_method == 2 else side_pasting_rate_per_box * quantity",
         "variables": {"pricing_method": "0 contract, 1 automatic, 2 semi automatic, 3 side pasting", "quantity": "Order quantity", "contract_rate_per_box": "Contract rate per box", "automatic_boxes_per_hour": "Automatic boxes per hour", "automatic_machine_rate": "Automatic machine rate per hour", "automatic_setup_hours": "Automatic setup hours", "automatic_setup_rate": "Automatic setup rate per hour", "semi_workers": "Semi-automatic labour count", "monthly_salary": "Monthly salary per worker", "working_days": "Working days per month", "hours_per_day": "Working hours per day", "semi_boxes_per_hour": "Semi-automatic boxes per hour", "side_pasting_rate_per_box": "Side-pasting rate per box"},
     },
@@ -237,8 +315,8 @@ FORMULA_DEFINITIONS = {
     },
     "punching_production_hours": {
         "group": "Punching", "title": "Production Hours",
-        "description": "Punching input quantity divided by machine speed.",
-        "default_expression": "input_quantity / speed",
+        "description": "Punching input quantity divided by machine speed, rounded up to nearest 0.25 hours (Excel CEILING to 0.25).",
+        "default_expression": "ceiling(input_quantity / speed, 0.25)",
         "variables": {"input_quantity": "Punching input quantity", "speed": "Machine sheets per hour"},
     },
     "punching_unit_cost": {
@@ -292,6 +370,10 @@ FORMULA_DEFINITIONS = {
     "accessories_total_cost": {
         "group": "Accessories", "title": "Total Cost",
         "description": "Sum of accessory costs for the order.",
+        "human_formula": [
+            "Cost per accessory = Quantity per box × Unit cost × Order quantity",
+            "Total accessories cost = Add the cost of all accessories",
+        ],
         "default_expression": "sum(accessory_costs)",
         "variables": {"accessory_costs": "Order cost for each accessory"},
     },
@@ -346,6 +428,12 @@ FORMULA_DEFINITIONS = {
     "estimate_total_cost": {
         "group": "Estimate Totals", "title": "Total Manufacturing Cost",
         "description": "Sum of all module totals.",
+        "human_formula": [
+            "Add the total cost of each applicable module:",
+            "Base Material + Insert + Wrapper + Printing + Lamination + Glue + Punching",
+            "+ Embellishments + Tooling / Dies + Conversion + Accessories + Other applicable modules",
+            "The result is the Total manufacturing cost",
+        ],
         "default_expression": "sum(module_totals)",
         "variables": {"module_totals": "Total cost for every costing module"},
     },
@@ -395,6 +483,11 @@ FORMULA_DEFINITIONS = {
     "quotation_complete_grand_total": {
         "group": "Quotation / Proforma", "title": "Complete Quotation / Proforma Grand Total",
         "description": "Calculates document subtotal, GST, and grand total in one formula.",
+        "human_formula": [
+            "Subtotal = Unit price × Order quantity",
+            "GST amount = Subtotal × GST percentage ÷ 100",
+            "Grand total = Subtotal + GST amount",
+        ],
         "default_expression": "unit_price * quantity * (1 + gst_percent / 100)",
         "variables": {"unit_price": "Document unit price", "quantity": "Document order quantity", "gst_percent": "GST percentage"},
     },
@@ -433,7 +526,11 @@ _COMPARISON_OPERATORS = {
     ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt,
     ast.GtE: operator.ge, ast.Eq: operator.eq, ast.NotEq: operator.ne,
 }
-_FUNCTIONS = {"abs": abs, "ceil": math.ceil, "floor": math.floor, "max": max, "min": min, "round": round, "sum": sum}
+_FUNCTIONS = {
+    "abs": abs, "ceil": math.ceil, "floor": math.floor,
+    "max": max, "min": min, "round": round, "sum": sum,
+    "ceiling": lambda v, s=1: math.ceil(v / s) * s if s else v,
+}
 _ALLOWED_NODES = (
     ast.Expression, ast.BinOp, ast.UnaryOp, ast.IfExp, ast.Compare, ast.Call,
     ast.Name, ast.Load, ast.Constant, ast.List, ast.Tuple,

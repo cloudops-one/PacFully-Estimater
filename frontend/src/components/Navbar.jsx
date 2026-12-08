@@ -27,7 +27,8 @@ function getBreadcrumb(pathname) {
 export default function Navbar({ onMenuClick }) {
   const location            = useLocation();
   const navigate            = useNavigate();
-  const { user, initials, logout } = useAuth();
+  const { user, initials, logout, publicAccess } = useAuth();
+  const canAccessAdministration = !publicAccess || user?.role === 'Administrator';
   const crumbs              = getBreadcrumb(location.pathname);
   const [search, setSearch] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -110,9 +111,11 @@ export default function Navbar({ onMenuClick }) {
               <div style={{ padding: '10px 0', borderTop: '1px solid var(--line-2)', fontSize: 12, color: 'var(--muted)' }}>
                 Your workspace is up to date.
               </div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('/audit-log')}>
-                View audit log
-              </button>
+              {canAccessAdministration && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('/audit-log')}>
+                  View audit log
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -145,7 +148,9 @@ export default function Navbar({ onMenuClick }) {
                 <div style={{ fontSize: 12, fontWeight: 700 }}>{user?.full_name ?? 'Guest'}</div>
                 <div style={{ fontSize: 11, color: 'var(--muted)' }}>{user?.email ?? ''}</div>
               </div>
-              <button type="button" className="nav-item" onClick={() => navigate('/settings')}>Account settings</button>
+              {canAccessAdministration && (
+                <button type="button" className="nav-item" onClick={() => navigate('/settings')}>Account settings</button>
+              )}
               <button type="button" className="nav-item" onClick={handleLogout}>Sign out</button>
             </div>
           )}

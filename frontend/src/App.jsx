@@ -1,8 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Routes, Route, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, Building2, CalendarDays, FileText, Mail, MapPin, Package, Phone, RefreshCw, UserRound } from 'lucide-react';
 import { StatusPill, money } from './components/CostCard.jsx';
-import { getEstimate } from './services/api.js';
+import EstimatorChat from './components/EstimatorChat.jsx';
+import { clearFormulaAccess, getCustomer, getEstimate } from './services/api.js';
+import { EstimatorAssistantProvider, useEstimatorAssistant } from './context/EstimatorAssistantContext.jsx';
 
 // Auth
 import { AuthProvider, useAuth, PUBLIC_ACCESS } from './context/AuthContext.jsx';
@@ -56,8 +58,10 @@ function PublicLayout({ children }) {
 }
 
 // ── App layout (sidebar + topbar) — only for authenticated users
-function AppLayout({ children }) {
+function AppLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const activeAssistant = useEstimatorAssistant();
+  const assistantProps = activeAssistant?.props || {};
 
   return (
     <div className="app-shell">
@@ -72,17 +76,24 @@ function AppLayout({ children }) {
       )}
       <div className="main-content">
         <Navbar onMenuClick={() => setMobileNavOpen(value => !value)} />
-        {children}
+        <Outlet />
       </div>
+      <EstimatorChat
+        {...assistantProps}
+        form={assistantProps.form || {}}
+        inputs={assistantProps.inputs || {}}
+        onApplyUpdates={assistantProps.onApplyUpdates || (() => {})}
+        onCalculation={assistantProps.onCalculation || (() => {})}
+      />
     </div>
   );
 }
 
 // ── Convenience wrapper: protected + app layout ──────────────
-function AppPage({ children }) {
+function AppPage() {
   return (
     <RequireAuth>
-      <AppLayout>{children}</AppLayout>
+      <AppLayout />
     </RequireAuth>
   );
 }
@@ -290,16 +301,199 @@ function EstimateDetail() {
 }
 
 function CustomerDetail() {
-  const id = useLocation().pathname.split('/').pop();
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [customer, setCustomer] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setCustomer(await getCustomer(id));
+    } catch (err) {
+      setCustomer(null);
+      setError(err.message || 'Unable to load this customer');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => { load(); }, [load, reloadKey]);
+
+  if (loading) return <div className="page-content"><div className="panel">Loading customer details...</div></div>;
+  if (error) return (
+    <div className="page-content">
+      <div className="warn-banner"><AlertCircle size={15} /><span>{error}</span></div>
+      <button className="btn btn-secondary" style={{ marginTop: 12 }} onClick={() => setReloadKey(key => key + 1)}>
+        <RefreshCw size={14} /> Retry
+      </button>
+      <button className="btn btn-secondary" style={{ margin: '12px 0 0 8px' }} onClick={() => navigate('/customers')}>
+        <ArrowLeft size={14} /> Customers
+      </button>
+    </div>
+  );
+
+  const estimates = customer.estimates || [];
+  const orderValue = estimates.reduce((total, estimate) => total + Number(estimate.order_value || 0), 0);
+  const totalQuantity = estimates.reduce((total, estimate) => total + Number(estimate.order_quantity || 0), 0);
+  const formatDate = value => value ? new Date(value).toLocaleDateString() : '—';
+
   return (
     <div className="page-content">
-      <span className="eyebrow">Customers › Profile</span>
-      <h1 style={{ marginTop: 4 }}>Customer Profile</h1>
-      <div className="panel" style={{ marginTop: 16 }}>
-        <div style={{ textAlign: 'center', padding: '48px', color: 'var(--muted-2)', fontSize: 13 }}>
-          Customer {id} — history, contacts and estimate list.
+      <div className="page-header">
+        <div className="page-header-left">
+          <span className="eyebrow">Customers › Profile</span>
+          <h1 style={{ marginTop: 4 }}>{customer.name}</h1>
+          <p>Customer details, orders, products, and document history</p>
+        </div>
+        <div className="page-header-right">
+          <button className="btn btn-secondary" onClick={() => setReloadKey(key => key + 1)} title="Refresh customer">
+            <RefreshCw size={14} />
+          </button>
+          <button className="btn btn-secondary" onClick={() => navigate('/customers')}>
+            <ArrowLeft size={14} /> Back to Customers
+          </button>
         </div>
       </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, marginBottom: 16 }}>
+        {[
+          ['Orders / Estimates', estimates.length.toLocaleString()],
+          ['Total Order Quantity', totalQuantity.toLocaleString()],
+          ['Total Order Value', money(orderValue)],
+        ].map(([label, value]) => (
+          <div className="panel" key={label} style={{ padding: 16 }}>
+            <div className="form-label">{label}</div>
+            <strong style={{ display: 'block', marginTop: 6, fontFamily: 'Manrope', fontSize: 17 }}>{value}</strong>
+          </div>
+        ))}
+      </div>
+
+      <section className="panel" style={{ marginBottom: 16 }}>
+        <h2 className="panel-title" style={{ marginBottom: 14 }}>Customer Information</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
+          {[
+            [Building2, 'Company', customer.name],
+            [UserRound, 'Contact person', customer.contact],
+            [Mail, 'Email', customer.email],
+            [Phone, 'Phone', customer.phone],
+            [MapPin, 'Location', [customer.city, customer.state].filter(Boolean).join(', ')],
+            [FileText, 'GST number', customer.gst_number],
+            [Building2, 'Address', customer.address],
+            [CalendarDays, 'Customer since', formatDate(customer.created_at)],
+          ].map(([Icon, label, value]) => (
+            <div key={label} style={{ minWidth: 0 }}>
+              <div className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Icon size={12} />{label}</div>
+              <div style={{ marginTop: 4, fontSize: 13, overflowWrap: 'anywhere' }}>{value || '—'}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--line)' }}>
+          <h2 className="panel-title">Order & Product History</h2>
+          <p className="panel-sub">All estimates, product specifications, and related quotations or proforma invoices</p>
+        </div>
+        {estimates.length ? (
+          <div style={{ display: 'grid', gap: 0 }}>
+            {estimates.map(estimate => {
+              const snapshot = estimate.input_snapshot || {};
+              const components = Array.isArray(snapshot.components) ? snapshot.components : [];
+              return (
+                <article key={estimate.id} style={{ padding: '16px 20px', borderBottom: '1px solid var(--line)' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                    <div style={{ minWidth: 180 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: 14 }}>{estimate.job_name || 'Packaging order'}</strong>
+                        <StatusPill status={estimate.status} />
+                      </div>
+                      <div style={{ marginTop: 5, fontSize: 12, color: 'var(--muted)' }}>
+                        {estimate.estimate_number} · Created {formatDate(estimate.created_at)}
+                      </div>
+                    </div>
+                    <button className="btn btn-secondary btn-sm" onClick={() => navigate(`/estimates/${estimate.id}`)}>
+                      View estimate
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 12, marginTop: 14 }}>
+                    {[
+                      ['Order quantity', Number(estimate.order_quantity || 0).toLocaleString()],
+                      ['Cost per box', money(estimate.cost_per_box)],
+                      ['Selling price / box', money(estimate.selling_price_per_box)],
+                      ['Order value', money(estimate.order_value)],
+                    ].map(([label, value]) => (
+                      <div key={label}>
+                        <div className="form-label">{label}</div>
+                        <strong style={{ display: 'block', marginTop: 3, fontSize: 13 }}>{value}</strong>
+                      </div>
+                    ))}
+                  </div>
+
+                  <details style={{ marginTop: 12 }}>
+                    <summary style={{ cursor: 'pointer', color: 'var(--orange)', fontSize: 12, fontWeight: 600 }}>
+                      <Package size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+                      Product details & document history
+                    </summary>
+                    <div style={{ display: 'grid', gap: 14, padding: '12px 0 0 18px' }}>
+                      <div>
+                        <strong style={{ fontSize: 12 }}>Products / components</strong>
+                        {components.length ? (
+                          <div style={{ display: 'grid', gap: 7, marginTop: 7 }}>
+                            {components.map((component, index) => {
+                              const processes = Object.entries(component.processes || {})
+                                .filter(([, enabled]) => enabled === true)
+                                .map(([name]) => name.replaceAll('_', ' '));
+                              return (
+                                <div key={`${component.component_name || 'component'}-${index}`} style={{ fontSize: 12, borderTop: '1px solid var(--line-2)', paddingTop: 7 }}>
+                                  <strong>{component.component_name || `Component ${index + 1}`}</strong>
+                                  {component.material && <span style={{ color: 'var(--muted)' }}> · {component.material}</span>}
+                                  {processes.length > 0 && <div style={{ marginTop: 3, color: 'var(--muted)' }}>Processes: {processes.join(', ')}</div>}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div style={{ marginTop: 5, fontSize: 12, color: 'var(--muted)' }}>
+                            Product specification is available in the estimate details.
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <strong style={{ fontSize: 12 }}>Quotation / proforma history</strong>
+                        {estimate.documents?.length ? (
+                          <div style={{ display: 'grid', gap: 7, marginTop: 7 }}>
+                            {estimate.documents.map(document => (
+                              <div key={document.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                                <FileText size={13} style={{ color: 'var(--muted)' }} />
+                                <strong>{document.number}</strong>
+                                <span style={{ color: 'var(--muted)' }}>{document.type} · {formatDate(document.created_at)}</span>
+                                <StatusPill status={document.status} />
+                                <strong style={{ marginLeft: 'auto' }}>{money(document.order_value)}</strong>
+                              </div>
+                            ))}
+                          </div>
+                        ) : <div style={{ marginTop: 5, fontSize: 12, color: 'var(--muted)' }}>No quotation or proforma has been created for this order.</div>}
+                        {estimate.finalized_at && (
+                          <div style={{ marginTop: 8, fontSize: 11, color: 'var(--muted-2)' }}>Estimate finalized {formatDate(estimate.finalized_at)}</div>
+                        )}
+                      </div>
+                    </div>
+                  </details>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div style={{ textAlign: 'center', padding: 36, color: 'var(--muted-2)', fontSize: 13 }}>
+            No estimates or product history are linked to this customer yet.
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -309,32 +503,58 @@ function CustomerDetail() {
 // protected routes can call isLoggedIn — both need BrowserRouter
 // context from main.jsx.
 export default function App() {
+  const location = useLocation();
+  const previousPath = useRef(location.pathname);
+
+  useEffect(() => {
+    const blurNumberInputOnWheel = event => {
+      const input = event.target;
+      if (input instanceof HTMLInputElement && input.type === 'number' && input === document.activeElement) {
+        input.blur();
+      }
+    };
+
+    document.addEventListener('wheel', blurNumberInputOnWheel, true);
+    return () => document.removeEventListener('wheel', blurNumberInputOnWheel, true);
+  }, []);
+
+  useEffect(() => {
+    if (previousPath.current === '/formulas' && location.pathname !== '/formulas') {
+      clearFormulaAccess();
+    }
+    previousPath.current = location.pathname;
+  }, [location.pathname]);
+
   return (
     <AuthProvider>
+      <EstimatorAssistantProvider>
       <Routes>
         {/* ── Public ── */}
         <Route path="/" element={PUBLIC_ACCESS ? <Navigate to="/dashboard" replace /> : <PublicLayout><Home /></PublicLayout>} />
         <Route path="/login" element={PUBLIC_ACCESS ? <Navigate to="/dashboard" replace /> : <PublicLayout><Login /></PublicLayout>} />
 
         {/* ── Protected app pages ── */}
-        <Route path="/dashboard"     element={<AppPage><Dashboard /></AppPage>} />
-        <Route path="/estimator/*"   element={<AppPage><CostEstimator /></AppPage>} />
-        <Route path="/estimates"     element={<AppPage><Estimates /></AppPage>} />
-        <Route path="/estimates/:id" element={<AppPage><EstimateDetail /></AppPage>} />
-        <Route path="/customers"     element={<AppPage><Customers /></AppPage>} />
-        <Route path="/customers/:id" element={<AppPage><CustomerDetail /></AppPage>} />
-        <Route path="/reports"       element={<AppPage><Reports /></AppPage>} />
-        <Route path="/master-config" element={<AppPage><MasterConfig /></AppPage>} />
-        <Route path="/quotations"    element={<AppPage><Quotations /></AppPage>} />
-        <Route path="/proforma"      element={<AppPage><Proforma /></AppPage>} />
-        <Route path="/settings"      element={<AppPage><AdministratorOnly><Settings /></AdministratorOnly></AppPage>} />
-        <Route path="/users"         element={<AppPage><AdministratorOnly><Users /></AdministratorOnly></AppPage>} />
-        <Route path="/audit-log"     element={<AppPage><AdministratorOnly><AuditLog /></AdministratorOnly></AppPage>} />
-        <Route path="/formulas"      element={<AppPage><FormulaConfig /></AppPage>} />
+        <Route element={<AppPage />}>
+          <Route path="/dashboard"     element={<Dashboard />} />
+          <Route path="/estimator/*"   element={<CostEstimator />} />
+          <Route path="/estimates"     element={<Estimates />} />
+          <Route path="/estimates/:id" element={<EstimateDetail />} />
+          <Route path="/customers"     element={<Customers />} />
+          <Route path="/customers/:id" element={<CustomerDetail />} />
+          <Route path="/reports"       element={<Reports />} />
+          <Route path="/master-config" element={<MasterConfig />} />
+          <Route path="/quotations"    element={<Quotations />} />
+          <Route path="/proforma"      element={<Proforma />} />
+          <Route path="/settings"      element={<AdministratorOnly><Settings /></AdministratorOnly>} />
+          <Route path="/users"         element={<AdministratorOnly><Users /></AdministratorOnly>} />
+          <Route path="/audit-log"     element={<AdministratorOnly><AuditLog /></AdministratorOnly>} />
+          <Route path="/formulas"      element={<FormulaConfig />} />
+        </Route>
 
         {/* ── Catch-all ── */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </EstimatorAssistantProvider>
     </AuthProvider>
   );
 }

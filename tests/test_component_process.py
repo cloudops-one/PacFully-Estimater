@@ -16,7 +16,7 @@ from backend.ai.layout_reader import extract_pdf_layout, parse_component_process
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from backend.formulas import DEFAULT_FORMULAS
-from backend.routes import EstimateInput, _run_calculation
+from backend.routes import EstimateInput, _component_estimate_input, _run_calculation
 from backend.app import app
 
 
@@ -127,9 +127,9 @@ def test_module_calculation_trace_includes_component_formula_details():
 
     assert trace["Applicable component rows"] == "1"
     assert trace["Base Material_Kappa · Effective GSM"] == "400.0 × 2.0 = 800.0"
-    assert "Base Material_Kappa · Sheet area" in trace
+    assert "Base Material_Kappa · Sheet area (m²)" in trace
     assert "Base Material_Kappa · KG / sheet" in trace
-    assert "Base Material_Kappa · Wastage sheets" in trace
+    assert "Base Material_Kappa · Total sheets" in trace
     assert "Base Material_Kappa · Effective rate" in trace
     assert "Base Material_Kappa · Total Cost" in trace
     assert trace["Base Material_Kappa formula"] == DEFAULT_FORMULAS["kappa_complete_total_cost"]
@@ -189,6 +189,77 @@ def test_base_material_component_override_precedes_shared_estimate_override():
 
     assert "₹20" in per_sheet_costs[0]
     assert "₹25" in per_sheet_costs[1]
+
+
+def test_glue_estimate_override_applies_to_inherited_rate_and_preserves_line_override():
+    result = _run_calculation(EstimateInput(
+        quantity=100,
+        glue_rate_per_kg=10,
+        glue_override_rate=20,
+        glue_lines=[
+            {"name": "Inherited", "area_sq_in": 10, "gsm": 20, "rate_per_kg": 10},
+            {"name": "Component Override", "area_sq_in": 10, "gsm": 20, "rate_per_kg": 30, "rate_is_override": True},
+        ],
+    ))
+
+    glue_line = next(line for line in result["lines"] if line["module"] == "Glue")
+    rates = {item["label"]: item["value"] for item in glue_line["trace"]}
+    assert rates["Inherited · Rate / kg"] == "₹20"
+    assert rates["Component Override · Rate / kg"] == "₹30"
+
+
+def test_punching_estimate_override_is_used_for_calculation():
+    result = _run_calculation(EstimateInput(
+        quantity=100,
+        punching_machine_rate_per_hour=100,
+        punching_override_rate=250,
+        punching_speed=100,
+        punching_setup_hours=0,
+    ))
+
+    punching_line = next(line for line in result["lines"] if line["module"] == "Punching")
+    trace = {item["label"]: item["value"] for item in punching_line["trace"]}
+    assert trace["Machine rate"] == "₹250.00 / hr"
+    assert punching_line["total_cost"] == 250
+
+
+def test_component_rate_overrides_precede_estimate_rate_overrides():
+    estimate = EstimateInput(
+        glue_override_rate=200,
+        punching_override_rate=300,
+        components=[
+            {
+                "component_name": "Board",
+                "material": "Kappa",
+                "processes": {"Glue": True, "Punching": True},
+                "process_inputs": {
+                    "Glue": {"glue_area_sq_in": 10, "glue_gsm": 20, "glue_rate_per_kg": 250},
+                    "Punching": {"punching_machine_rate_per_hour": 350},
+                },
+            },
+            {
+                "component_name": "Inherited Board",
+                "material": "Kappa",
+                "processes": {"Glue": True, "Punching": True},
+                "process_inputs": {
+                    "Glue": {"glue_area_sq_in": 10, "glue_gsm": 20},
+                },
+            },
+        ],
+    )
+    master_rates = {"glue_rate_per_kg": 100, "punching_machine_rate_per_hour": 150}
+
+    component = estimate.components[0]
+    glue_inputs = _component_estimate_input(estimate, component, "Glue", "Glue", master_rates)
+    punching_inputs = _component_estimate_input(estimate, component, "Punching", "Punching", master_rates)
+    inherited_component = estimate.components[1]
+    inherited_glue_inputs = _component_estimate_input(estimate, inherited_component, "Glue", "Glue", master_rates)
+    inherited_punching_inputs = _component_estimate_input(estimate, inherited_component, "Punching", "Punching", master_rates)
+
+    assert glue_inputs.glue_lines[0].rate_per_kg == 250
+    assert punching_inputs.punching_machine_rate_per_hour == 350
+    assert inherited_glue_inputs.glue_lines[0].rate_per_kg == 200
+    assert inherited_punching_inputs.punching_machine_rate_per_hour == 300
 
 
 def test_no_process_rows_do_not_create_zero_cost_module_lines():

@@ -85,9 +85,14 @@ function inheritedMasterValue(module, key, component, values, masterRates, estim
     Wrapper: 'wrapper_override_rate',
     Printing: 'print_override_rate',
     Lamination: 'lam_override_rate',
+    Glue: 'glue_rate_per_kg',
+    Punching: 'punching_machine_rate_per_hour',
   }[module];
   const estimateOverride = key === estimateOverrideKey
-    ? (module === 'Kappa' || module === 'Insert' ? sharedOverrideRate : estimateDefaults[key])
+    ? (module === 'Kappa' || module === 'Insert' ? sharedOverrideRate
+      : module === 'Glue' ? estimateDefaults.glue_override_rate
+        : module === 'Punching' ? estimateDefaults.punching_override_rate
+          : estimateDefaults[key])
     : null;
   if (estimateOverride != null && estimateOverride !== '') {
     const unit = ['kappa_override_rate', 'wrapper_override_rate'].includes(key) ? '/kg' : '';

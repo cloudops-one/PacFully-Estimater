@@ -73,7 +73,7 @@ export default function Sidebar({ open = false, onClose }) {
           </NavLink>
         ))}
 
-        {!publicAccess && <>
+        {(!publicAccess || user?.role === 'Administrator') && <>
           <span className="sidebar-section-label" style={{ marginTop: 8 }}>Administration</span>
           {NAV_ADMIN.map(({ label, icon: Icon, to }) => (
             <NavLink

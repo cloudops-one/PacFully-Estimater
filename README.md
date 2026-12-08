@@ -7,13 +7,17 @@ The repository contains a React single-page application and a FastAPI service. C
 ## Contents
 
 - [Capabilities](#capabilities)
+- [Current additions](#current-additions)
+- [Product walkthrough](#product-walkthrough)
 - [Technology](#technology)
 - [Architecture](#architecture)
+- [Costing modules](#costing-modules)
 - [Repository layout](#repository-layout)
 - [Requirements](#requirements)
 - [Local setup](#local-setup)
 - [Configuration](#configuration)
 - [PDF extraction](#pdf-extraction)
+- [Estimator chat assistant](#estimator-chat-assistant)
 - [Costing workflow](#costing-workflow)
 - [API reference](#api-reference)
 - [Data and persistence](#data-and-persistence)
@@ -27,11 +31,69 @@ The repository contains a React single-page application and a FastAPI service. C
 - Review source page, confidence, and confirmation state before using extracted values for costing.
 - Route components to manufacturing processes in a shared process matrix.
 - Calculate material and process costs with configurable formulas and rates, module breakdowns, and calculation traces.
+- Use the estimator chat assistant to ask costing questions, upload/extract a layout PDF, and update clearly identified inputs with an immediate backend recalculation.
 - Save estimates, customers, quotations, proformas, configuration, and audit events.
+- Review customer-specific details and date-filtered estimate and module-cost analytics.
+- Control formula editing with a server-side formula-access code.
 - Generate quotation and proforma invoice PDFs.
 - Manage users and roles; authenticate with email/password or optional Google sign-in.
 
 Automatic extraction is currently for PDF files. Image uploads can be reviewed, but require manual entry of component and process values.
+
+### Current additions
+
+- **Estimator chat assistant:** Ask supported project or costing questions, upload a layout PDF, and request clear estimate-input changes. The backend validates updates and runs the existing costing engine; chat does not save or finalize estimates.
+- **Formula access gate:** Formula editing uses a backend-only secret code, separate from the optional public workspace access setting.
+- **Customer detail and analytics:** Customer detail pages expose related records, and reports can query estimate and costing analytics by date range.
+- **PDF review workflow:** Extracted values retain source/provenance and uncertain fields stay visible for review instead of being silently treated as confirmed inputs.
+
+## Product walkthrough
+
+The screenshots below are included in `frontend/public/` and show the application from its public entry screen through the main estimating and reporting workflows.
+
+### Getting started
+
+| Screen | What it covers |
+|---|---|
+| Landing page | Product entry point and navigation to the estimator workspace. |
+| Sign in | Email/password and optional Google sign-in. |
+| Cost Intelligence dashboard | Overview of estimates and cost activity. Some dashboard values are presentation/demo metrics; see [Known limitations](#known-limitations). |
+
+![Pacfully landing page](frontend/public/01_Landing_Page_Full.png)
+
+![Pacfully sign-in page](frontend/public/02_Login_Page_Full.png)
+
+![Cost Intelligence dashboard](frontend/public/03_Dashboard_Cost_Intelligence_Full.png)
+
+### Create and calculate an estimate
+
+1. Start a new estimate and identify the customer, job, quantity, and packaging components.
+2. Upload a PDF layout to extract project and component information, or enter component data manually.
+3. Review extracted technical fields and confirm uncertain values and process routes.
+4. Configure and calculate the relevant costing modules. Inspect module totals, warnings, traces, margin, and selling price.
+5. Save the estimate when it is ready to persist, then use its result to prepare a quotation or proforma invoice.
+
+![Create a new estimate](frontend/public/04_Create_New_Estimate_Full.png)
+
+![AI-assisted layout extraction](frontend/public/05_AI_Layout_Extraction_Full.png)
+
+![Technical data review](frontend/public/06_Technical_Data_Review_Full.png)
+
+![Kappa costing module](frontend/public/07_Costing_Kappa_Module_Full.png)
+
+![Printing costing module](frontend/public/08_Printing_Module_Full.png)
+
+![Estimate summary and margin](frontend/public/09_Summary_and_Margin_Full.png)
+
+### Manage customers, estimates, and documents
+
+Saved estimates can be searched and revisited; customer records have detail views; and quotations and proforma invoices can be previewed and generated as PDFs. Reports provide date-filtered estimate and costing analytics.
+
+![Quotation and proforma workflow](frontend/public/10_Quotation_Proforma_Full.png)
+
+![Saved estimates list](frontend/public/11_Estimates_List_Full.png)
+
+![Reports and analytics](frontend/public/12_Reports_and_Analytics_Full.png)
 
 ## Technology
 
@@ -44,6 +106,7 @@ Automatic extraction is currently for PDF files. Image uploads can be reviewed, 
 | PDF text and geometry | PyMuPDF, Pillow, OpenCV |
 | Scanned-page OCR | Tesseract executable and `pytesseract` |
 | Optional visual fallback | Gemini API, enabled only when `GEMINI_API_KEY` is configured |
+| Estimator chat | OpenRouter chat completions; configured only on the backend |
 | Customer documents | ReportLab |
 | Tests | pytest, FastAPI TestClient |
 | Hosting configuration | Render backend blueprint and Vercel frontend rewrite |
@@ -72,6 +135,27 @@ FastAPI (/api)
 
 The estimator has five stages: Layout & Component Extraction, Technical Data, Costing Modules, Summary & Margin, and Quotation / Proforma. Final costing is performed by the backend; the frontend provides inputs and displays returned results and traces.
 
+### Costing modules
+
+The shared component/process matrix determines which components are sent to each module. A process marked REVIEW does not create a costing row until the user confirms it. Module inputs can use master rates and estimate/component overrides; the calculation response identifies effective inputs, warnings, and formula traces.
+
+| Module | What it estimates |
+|---|---|
+| Kappa / Base Material | Board consumption and material cost using sheet dimensions, thickness, GSM per millimetre, UPS, wastage, and the configured rate. |
+| Wrapper | Wrapper stock consumption, wastage, make-ready, and material cost. Its final sheet count is also an input to dependent processes. |
+| Insert | Insert-board or insert-material cost using the selected pricing method and the available GSM, thickness, UPS, size, or per-piece inputs. |
+| Printing | Print cost using the selected sheet-size tier, print method/colour configuration, quantities, and configured rates. |
+| Lamination | Lamination cost based on selected method, finish, and the applicable sheet quantity/rate. |
+| Punching / Die Cutting | Production and setup cost based on material, production speed, machine rates, and die configuration. |
+| Glue | Glue consumption/cost based on configured glue-area lines, GSM, and rate. |
+| Embellishments | Cost for configured operations such as foil, Spot UV, embossing, or debossing, including applicable area/setup assumptions. |
+| Accessories | Per-box accessory quantities and unit costs. |
+| Conversion | Conversion labour, machine, setup, and production assumptions for supported configured methods. |
+| EB | EB process cost for supported configured inputs; incomplete configuration is reported instead of silently guessed. |
+| One Time Cost | Estimate-level charges included once rather than multiplied as a per-box material input. |
+
+Printing, Lamination, and Wrapper-material Punching depend on the current Wrapper final-sheet result. Calculate Wrapper first when running those modules individually; Calculate All coordinates the estimate workflow.
+
 ## Repository layout
 
 ```text
@@ -94,6 +178,7 @@ The estimator has five stages: Layout & Component Extraction, Technical Data, Co
 │   ├── src/pages/                # Estimator and application pages
 │   ├── src/components/           # Shared UI and process-matrix components
 │   ├── src/services/api.js       # API requests
+│   ├── public/                   # Product screenshots and static assets
 │   ├── package.json
 │   ├── vite.config.js
 │   └── vercel.json               # SPA route rewrite
@@ -154,7 +239,7 @@ npm run dev
 
 Vite serves the app at `http://localhost:5173` by default. If that port is occupied, Vite selects another available port. The default frontend API URL is `http://localhost:8000/api`; override it with `VITE_API_URL` when the backend is hosted elsewhere.
 
-Local development and production open directly to the dashboard without login by default. Set `PUBLIC_APP_ACCESS=false` and configure an administrator if authenticated access is required. The administrator is seeded only when the users table is empty.
+Local development and production open directly to the dashboard without login by default. The Formulas page always requires the server-side `FORMULA_ACCESS_CODE`, even when public workspace access is enabled. Set `PUBLIC_APP_ACCESS=false` and configure an administrator if authenticated access is required. The administrator is seeded only when the users table is empty.
 
 ### 3. Stop and restart
 
@@ -167,7 +252,8 @@ Backend variables are read from the repository-root `.env` file and/or the hosti
 | Variable | Purpose |
 |---|---|
 | `ENVIRONMENT` | Set to `production` in production deployments. |
-| `PUBLIC_APP_ACCESS` | Defaults to `true` to open the workspace without login. Set to `false` to require authentication. Public visitors can access operational customer, estimate, and quotation records and edit master rates. Formula edits, system settings, audit logs, and user management remain admin-only. |
+| `PUBLIC_APP_ACCESS` | Defaults to `true` to open the workspace without login. Set to `false` to require authentication. Public visitors can access operational customer, estimate, and quotation records and edit master rates. Formula access additionally requires `FORMULA_ACCESS_CODE`; system settings, audit logs, and user management remain admin-only. |
+| `FORMULA_ACCESS_CODE` | Secret code required to unlock the Formulas page. Configure a long, unique value on the backend; it is never included in the frontend bundle. |
 | `SECRET_KEY` | JWT signing key; required in production. Development creates and persists a local key under `data/`. |
 | `INITIAL_ADMIN_EMAIL` | Email for the first administrator when the users table is empty. Required on initial production startup. |
 | `INITIAL_ADMIN_PASSWORD` | Initial administrator password; must be at least 12 characters. Required on initial production startup. |
@@ -179,6 +265,9 @@ Backend variables are read from the repository-root `.env` file and/or the hosti
 | `TESSERACT_CMD` | Optional full path to the Tesseract executable if it is not on `PATH`. |
 | `GEMINI_API_KEY` | Optional API key for the final Vision fallback. No Vision request is made when unset. |
 | `GEMINI_MODEL` | Optional Gemini model; defaults to `gemini-2.5-flash`. |
+| `OPENROUTER_API_KEY` | Backend-only key for the estimator chat assistant. Chat is unavailable when unset. |
+| `OPENROUTER_MODEL` | OpenRouter model identifier; defaults to `openrouter/auto`. |
+| `OPENROUTER_HTTP_REFERER` | Optional site URL sent as OpenRouter's `HTTP-Referer` header. |
 
 Frontend variables belong in `frontend/.env` or the frontend hosting environment:
 
@@ -201,6 +290,12 @@ The protected `POST /api/layout/extract` endpoint accepts PDF files up to 20 MB 
 6. Extracted fields include raw and normalized values where available, source, page, confidence, and review status. Treat confidence as an extraction indicator, not a calibrated probability.
 
 Explicit process values map to `YES`, `NO`, or `REVIEW`: YES routes a component, NO excludes it, and missing/ambiguous data remains for user confirmation. Component headings such as Base Material, Wrapper, and Inserts may identify the corresponding section route. Always review these routes and any inferred/default costing inputs before quoting.
+
+## Estimator chat assistant
+
+The chat assistant is available from the Cost Estimator page. It can upload a PDF through the existing extraction endpoint, use extracted fields and the current estimate as context, answer supported project questions, and request changes to specific estimate inputs. Changes are validated against the estimator input model and recalculated by the existing backend costing engine; the language model does not calculate the prices itself. Ambiguous requests should result in a clarification question. A target selling price per box is translated into a margin only when it is at or above the current manufacturing cost.
+
+Configure `OPENROUTER_API_KEY` on the backend (never in a `VITE_` frontend variable) and optionally select `OPENROUTER_MODEL`. Relevant estimate, extraction, and project context is sent to OpenRouter for chat responses. The latest chat messages are stored in the browser's local storage; chat does not save/finalize an estimate or create a quotation/proforma. Use the existing estimator save/document controls to persist changes.
 
 ## Costing workflow
 
@@ -242,6 +337,7 @@ Base path: `/api`. The interactive OpenAPI documentation is available at `/docs`
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/auth/login` | Email/password login; returns a Bearer token |
+| `POST` | `/api/auth/formula-access` | Unlock formula editing using the configured server-side access code |
 | `POST` | `/api/auth/google` | Google ID-token sign-in |
 | `GET` | `/api/auth/me` | Current user profile |
 | `GET` | `/api/auth/users` | List users (admin access) |
@@ -256,6 +352,8 @@ Base path: `/api`. The interactive OpenAPI documentation is available at `/docs`
 |---|---|---|
 | `POST` | `/api/estimates/calculate` | Calculate an estimate without saving it |
 | `POST` | `/api/estimates/calculate/module` | Calculate a single module |
+| `POST` | `/api/assistant/chat` | Chat using the current estimate context and return validated input changes with recalculated costs |
+| `GET` | `/api/analytics` | Return estimate and costing analytics, optionally filtered by start/end date |
 | `GET` | `/api/estimates` | List saved estimates |
 | `POST` | `/api/estimates` | Save an estimate draft |
 | `GET` | `/api/estimates/{estimate_id}` | Read an estimate and related records |
@@ -270,7 +368,8 @@ Base path: `/api`. The interactive OpenAPI documentation is available at `/docs`
 | Method | Path | Purpose |
 |---|---|---|
 | `GET`, `POST` | `/api/customers` | List or create customers |
-| `GET`, `DELETE` | `/api/customers/{customer_id}` | Read or deactivate a customer |
+| `GET` | `/api/customers/{customer_id}` | Read a customer and its related details |
+| `DELETE` | `/api/customers/{customer_id}` | Deactivate a customer |
 | `GET`, `POST` | `/api/quotations` | List or create quotation/proforma documents |
 | `GET` | `/api/quotations/next-number` | Get the next document number |
 | `GET`, `PUT`, `DELETE` | `/api/quotations/{quotation_id}` | Read, update, or delete a quotation |

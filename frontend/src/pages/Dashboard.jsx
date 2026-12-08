@@ -1,57 +1,31 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ClipboardList, IndianRupee, Box, Clock, TrendingUp, Plus,
-  ArrowRight, MoreHorizontal, ChevronRight, CalendarDays, ChevronDown
+  ClipboardList, IndianRupee, Box, Plus,
+  ArrowRight, ChevronRight, CalendarDays
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend
+  PieChart, Pie, Cell
 } from 'recharts';
 import { MetricCard, StatusPill, money } from '../components/CostCard';
+import { applyChatUpdates } from '../components/EstimatorChat.jsx';
+import { useRegisterEstimatorAssistant } from '../context/EstimatorAssistantContext.jsx';
+import { calculateEstimate, extractLayout, getAnalytics, getMasterConfig } from '../services/api';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'];
-const BAR_DATA = [
-  { month: 'Jan', value: 8 }, { month: 'Feb', value: 12 }, { month: 'Mar', value: 7 },
-  { month: 'Apr', value: 16 }, { month: 'May', value: 11 }, { month: 'Jun', value: 19 },
-  { month: 'Jul', value: 14 }, { month: 'Aug', value: 22 }, { month: 'Sep', value: 18 },
-];
-const CHART_VIEWS = {
-  Monthly: {
-    subtitle: 'Jan – Sep 2026 (₹ Lakhs)',
-    data: BAR_DATA,
-  },
-  Quarterly: {
-    subtitle: 'Q1 – Q3 2026 (₹ Lakhs)',
-    data: [
-      { month: 'Q1', value: 27 }, { month: 'Q2', value: 46 }, { month: 'Q3', value: 54 },
-    ],
-  },
-  Weekly: {
-    subtitle: 'Last 8 weeks (₹ Lakhs)',
-    data: [
-      { month: 'W1', value: 4 }, { month: 'W2', value: 6 }, { month: 'W3', value: 5 },
-      { month: 'W4', value: 8 }, { month: 'W5', value: 7 }, { month: 'W6', value: 9 },
-      { month: 'W7', value: 8 }, { month: 'W8', value: 11 },
-    ],
-  },
+const INITIAL_ASSISTANT_FORM = {
+  quantity: '',
+  margin_percent: '',
+  components: [],
+  layout_extraction: {},
 };
-const PIE_DATA = [
-  { name: 'Kappa', value: 35.5, color: '#FF5A3A' },
-  { name: 'Printing', value: 18.2, color: '#FF7A5C' },
-  { name: 'Lamination', value: 13.1, color: '#FFB09C' },
-  { name: 'Glue', value: 8.4, color: '#FFC352' },
-  { name: 'Punching', value: 9.0, color: '#86B9EE' },
-  { name: 'Embellishments', value: 6.4, color: '#A78BFA' },
-  { name: 'Others', value: 9.4, color: '#DCE1E5' },
-];
-const RECENT = [
-  { id: 'EST-00124', customer: 'Luxe Beauty Pvt Ltd', product: 'Premium Rigid Box', qty: 1000, costBox: 18.42, total: 22100, status: 'Finalized', date: '24 Sep 2026' },
-  { id: 'EST-00123', customer: 'Aura Skincare', product: 'Gift Box', qty: 2000, costBox: 21.36, total: 42700, status: 'Draft', date: '23 Sep 2026' },
-  { id: 'EST-00122', customer: 'Veda Naturals', product: 'Cosmetic Box', qty: 500, costBox: 16.80, total: 9800, status: 'Quoted', date: '22 Sep 2026' },
-  { id: 'EST-00121', customer: 'Elite Brands', product: 'Luxury Box', qty: 1500, costBox: 19.25, total: 28875, status: 'Finalized', date: '21 Sep 2026' },
-  { id: 'EST-00120', customer: 'Radiant Care', product: 'Skincare Box', qty: 800, costBox: 17.80, total: 17000, status: 'Draft', date: '20 Sep 2026' },
-];
+
+const CHART_COLORS = ['#FF5A3A', '#FF7A5C', '#FFB09C', '#FFC352', '#86B9EE', '#A78BFA', '#36A269', '#DCE1E5'];
+const currentYearRange = () => {
+  const today = new Date();
+  const endDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return { start: `${endDate.slice(0, 4)}-01-01`, end: endDate };
+};
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload?.length) {
@@ -67,17 +41,136 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [chartView, setChartView] = useState('Monthly');
+  const [assistantForm, setAssistantForm] = useState(INITIAL_ASSISTANT_FORM);
+  const [masterRates, setMasterRates] = useState(null);
+  const [assistantConfigurationError, setAssistantConfigurationError] = useState('');
+  const [, setAssistantCalculation] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsError, setAnalyticsError] = useState('');
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [startDate, setStartDate] = useState('2026-09-01');
-  const [endDate, setEndDate] = useState('2026-09-30');
-  const activeChart = CHART_VIEWS[chartView];
+  const [initialRange] = useState(currentYearRange);
+  const [startDate, setStartDate] = useState(initialRange.start);
+  const [endDate, setEndDate] = useState(initialRange.end);
+  const activeChart = (analytics?.monthly || []).map(row => ({
+    month: row.month,
+    value: row.order_value / 100000,
+  }));
+  const moduleData = (analytics?.modules || []).map((row, index) => ({
+    name: row.name,
+    value: row.share_percent,
+    totalCost: row.total_cost,
+    color: CHART_COLORS[index % CHART_COLORS.length],
+  }));
 
   const formatDate = (value) => new Intl.DateTimeFormat('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric',
   }).format(new Date(`${value}T00:00:00`));
 
   const dateRange = `${formatDate(startDate)} – ${formatDate(endDate)}`;
+
+  useEffect(() => {
+    let active = true;
+    setAnalyticsLoading(true);
+    setAnalyticsError('');
+    getAnalytics(startDate, endDate)
+      .then(data => {
+        if (active) setAnalytics(data);
+      })
+      .catch(error => {
+        if (active) setAnalyticsError(error.message || 'Unable to load dashboard analytics.');
+      })
+      .finally(() => {
+        if (active) setAnalyticsLoading(false);
+      });
+    return () => { active = false; };
+  }, [startDate, endDate]);
+
+  useEffect(() => {
+    let active = true;
+    getMasterConfig()
+      .then(({ rates }) => {
+        if (!active) return;
+        setMasterRates(rates);
+        setAssistantForm(current => ({
+          ...current,
+          margin_percent: current.margin_percent !== ''
+            ? current.margin_percent
+            : rates.default_margin_percent ?? '',
+        }));
+      })
+      .catch(error => {
+        if (active) setAssistantConfigurationError(error.message || 'Unable to load master configuration.');
+      });
+    return () => { active = false; };
+  }, []);
+
+  const handleAssistantPdf = async file => {
+    const extraction = await extractLayout(file);
+    const extractedQuantity = Number(extraction.document_fields?.quantity?.normalized_value);
+    const existingQuantity = Number(assistantForm.quantity);
+    const quantity = Number.isInteger(extractedQuantity) && extractedQuantity > 0
+      ? extractedQuantity
+      : Number.isInteger(existingQuantity) && existingQuantity > 0 ? existingQuantity : '';
+    const nextForm = {
+      ...assistantForm,
+      quantity,
+      margin_percent: assistantForm.margin_percent !== ''
+        ? assistantForm.margin_percent
+        : masterRates?.default_margin_percent,
+      components: extraction.components || [],
+      layout_extraction: {
+        document_fields: extraction.document_fields || {},
+        layout_dimensions: extraction.layout_dimensions || [],
+        pages: extraction.pages || [],
+        source: extraction.source,
+        vision_used: Boolean(extraction.vision_used),
+      },
+    };
+    setAssistantForm(nextForm);
+    const report = {
+      extraction,
+      calculation: null,
+      masterRates,
+      warning: '',
+    };
+    const warnings = [];
+    if (!masterRates) {
+      warnings.push(assistantConfigurationError
+        ? 'Master configuration could not be loaded; retry after verifying saved rates.'
+        : 'Master configuration is still loading; retry the calculation shortly.');
+    }
+    if (!nextForm.components.length) {
+      warnings.push('No estimate components were identified in the PDF. Add or confirm components before calculating.');
+    }
+    if (!quantity) {
+      warnings.push('Order quantity was not clearly extracted or provided. Set the quantity in chat before relying on an estimate.');
+    }
+    if (warnings.length) {
+      report.warning = warnings.join(' ');
+    } else {
+      try {
+        report.calculation = await calculateEstimate(nextForm);
+        setAssistantCalculation(report.calculation);
+      } catch (error) {
+        report.warning = error.message || 'The PDF was extracted, but the estimate could not be calculated.';
+      }
+    }
+    return report;
+  };
+
+  const handleAssistantUpdates = updates => {
+    setAssistantForm(current => applyChatUpdates(current, updates));
+  };
+
+  useRegisterEstimatorAssistant({
+    form: assistantForm,
+    inputs: assistantForm,
+    masterRates,
+    onApplyUpdates: handleAssistantUpdates,
+    onCalculation: setAssistantCalculation,
+    onUploadPdf: handleAssistantPdf,
+  }, [assistantForm, masterRates]);
 
   return (
     <div className="page-content">
@@ -147,37 +240,34 @@ export default function Dashboard() {
       <div className="metric-grid">
         <MetricCard
           label="Total Estimates"
-          value="124"
-          detail="+13% vs last month"
-          detailType="up"
+          value={analyticsLoading ? '…' : (analytics?.summary.estimate_count ?? 0).toLocaleString('en-IN')}
+          detail="In selected date range"
           icon={ClipboardList}
           iconColor="orange"
         />
         <MetricCard
           label="Total Order Value"
-          value="₹ 28,45,000"
-          detail="+15% vs last month"
-          detailType="up"
+          value={money(analytics?.summary.order_value ?? 0)}
+          detail="In selected date range"
           icon={IndianRupee}
           iconColor="green"
         />
         <MetricCard
           label="Avg. Cost / Box"
-          value="₹ 18.42"
-          detail="+6% vs last month"
-          detailType="up"
+          value={money(analytics?.summary.average_cost_per_box ?? 0)}
+          detail="Across selected estimates"
           icon={Box}
           iconColor="blue"
         />
         <MetricCard
           label="Quotations Sent"
-          value="38"
-          detail="+12% vs last month"
-          detailType="up"
+          value={(analytics?.summary.sent_quotation_count ?? 0).toLocaleString('en-IN')}
+          detail="In selected date range"
           icon={ClipboardList}
           iconColor="purple"
         />
       </div>
+      {analyticsError && <div role="alert" style={{ marginBottom: 16, padding: 12, border: '1px solid #FECACA', borderRadius: 8, color: '#B42318', background: '#FEF2F2' }}>{analyticsError}</div>}
 
       {/* ── Charts row ──────────────────────────────────── */}
       <div className="grid-col-6-4" style={{ marginBottom: 20 }}>
@@ -186,28 +276,19 @@ export default function Dashboard() {
           <div className="panel-header" style={{ marginBottom: 20 }}>
             <div>
               <div className="panel-title">Monthly Order Value</div>
-              <div className="panel-sub">{activeChart.subtitle}</div>
+              <div className="panel-sub">{dateRange} · ₹ Lakhs</div>
             </div>
-            <label style={{ position: 'relative' }}>
-              <select
-                value={chartView}
-                aria-label="Chart grouping"
-                onChange={event => setChartView(event.target.value)}
-                className="btn btn-secondary btn-sm"
-                style={{ appearance: 'auto', paddingRight: 8 }}
-              >
-                {Object.keys(CHART_VIEWS).map(view => <option key={view}>{view}</option>)}
-              </select>
-            </label>
           </div>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={activeChart.data} barSize={22}>
-              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#9CA3AF' }} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#9CA3AF' }} unit="L" />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,90,58,0.06)' }} />
-              <Bar dataKey="value" fill="#FF5A3A" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          {activeChart.length ? (
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={activeChart} barSize={22}>
+                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#9CA3AF' }} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#9CA3AF' }} unit="L" />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,90,58,0.06)' }} />
+                <Bar dataKey="value" fill="#FF5A3A" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <div className="panel-sub" style={{ padding: 32, textAlign: 'center' }}>No estimates in this date range.</div>}
         </div>
 
         {/* Pie chart */}
@@ -215,7 +296,7 @@ export default function Dashboard() {
           <div className="panel-header" style={{ marginBottom: 12 }}>
             <div>
               <div className="panel-title">Cost Distribution by Module</div>
-              <div className="panel-sub">Latest calculation</div>
+              <div className="panel-sub">Saved estimate costs in the selected date range</div>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -223,11 +304,11 @@ export default function Dashboard() {
               <ResponsiveContainer width={140} height={140}>
                 <PieChart>
                   <Pie
-                    data={PIE_DATA} cx={65} cy={65}
+                    data={moduleData} cx={65} cy={65}
                     innerRadius={42} outerRadius={65}
                     dataKey="value" paddingAngle={2}
                   >
-                    {PIE_DATA.map((entry, i) => (
+                    {moduleData.map((entry, i) => (
                       <Cell key={i} fill={entry.color} />
                     ))}
                   </Pie>
@@ -239,18 +320,19 @@ export default function Dashboard() {
                 alignItems: 'center', justifyContent: 'center',
                 pointerEvents: 'none',
               }}>
-                <span style={{ fontFamily: 'Manrope', fontSize: 16, fontWeight: 800 }}>₹18.42</span>
-                <span style={{ fontSize: 9, color: '#9CA3AF' }}>Total Cost</span>
+                <span style={{ fontFamily: 'Manrope', fontSize: 14, fontWeight: 800 }}>{money(moduleData.reduce((sum, item) => sum + item.totalCost, 0))}</span>
+                <span style={{ fontSize: 9, color: '#9CA3AF' }}>Module costs</span>
               </div>
             </div>
             <div style={{ flex: 1 }}>
-              {PIE_DATA.map(d => (
+              {moduleData.map(d => (
                 <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5, fontSize: 11 }}>
                   <div style={{ width: 8, height: 8, borderRadius: 2, background: d.color, flexShrink: 0 }} />
                   <span style={{ flex: 1, color: 'var(--muted)' }}>{d.name}</span>
                   <strong style={{ fontFamily: 'Manrope' }}>{d.value}%</strong>
                 </div>
               ))}
+              {!moduleData.length && <span className="panel-sub">No costing data in this date range.</span>}
             </div>
           </div>
         </div>
@@ -287,21 +369,22 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {RECENT.map(r => (
+                {(analytics?.recent_estimates || []).map(r => (
                   <tr
                     key={r.id}
                     style={{ cursor: 'pointer' }}
                     onClick={() => navigate(`/estimates/${r.id}`)}
                   >
-                    <td style={{ fontFamily: 'Manrope', fontWeight: 700, color: 'var(--orange)', fontSize: 11 }}>{r.id}</td>
-                    <td><strong style={{ fontSize: 12 }}>{r.customer}</strong></td>
-                    <td style={{ fontSize: 12 }}>{r.product}</td>
-                    <td style={{ textAlign: 'right', fontFamily: 'Manrope', fontWeight: 600 }}>{r.qty.toLocaleString()}</td>
-                    <td style={{ textAlign: 'right', fontFamily: 'Manrope', fontWeight: 700, color: 'var(--ink-2)' }}>₹ {r.costBox}</td>
+                    <td style={{ fontFamily: 'Manrope', fontWeight: 700, color: 'var(--orange)', fontSize: 11 }}>{r.estimate_number}</td>
+                    <td><strong style={{ fontSize: 12 }}>{r.customer_name}</strong></td>
+                    <td style={{ fontSize: 12 }}>{r.job_name}</td>
+                    <td style={{ textAlign: 'right', fontFamily: 'Manrope', fontWeight: 600 }}>{r.order_quantity.toLocaleString()}</td>
+                    <td style={{ textAlign: 'right', fontFamily: 'Manrope', fontWeight: 700, color: 'var(--ink-2)' }}>{money(r.cost_per_box)}</td>
                     <td><StatusPill status={r.status} /></td>
-                    <td style={{ fontSize: 11, color: 'var(--muted-2)' }}>{r.date}</td>
+                    <td style={{ fontSize: 11, color: 'var(--muted-2)' }}>{r.created_at ? new Date(r.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                   </tr>
                 ))}
+                {!analyticsLoading && !analytics?.recent_estimates?.length && <tr><td colSpan="7" style={{ textAlign: 'center', padding: 20, color: 'var(--muted)' }}>No estimates in this date range.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -339,15 +422,16 @@ export default function Dashboard() {
           {/* Top modules */}
           <div className="panel">
             <div className="panel-title" style={{ marginBottom: 14 }}>Top Cost Drivers</div>
-            {PIE_DATA.slice(0, 5).map(d => (
-              <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                <span style={{ width: 88, fontSize: 12, color: 'var(--muted)', flexShrink: 0 }}>{d.name}</span>
-                <div className="bar-track">
+            {moduleData.slice(0, 5).map(d => (
+              <div key={d.name} className="cost-driver-row">
+                <span className="cost-driver-label">{d.name}</span>
+                <div className="bar-track" aria-hidden="true">
                   <div className="bar-fill" style={{ width: `${d.value}%`, background: d.color }} />
                 </div>
-                <span style={{ fontSize: 11, fontWeight: 600, fontFamily: 'Manrope', width: 38, textAlign: 'right' }}>{d.value}%</span>
+                <span className="cost-driver-value">{money(d.totalCost)}</span>
               </div>
             ))}
+            {!moduleData.length && <div className="panel-sub">No cost data in this date range.</div>}
           </div>
         </div>
       </div>

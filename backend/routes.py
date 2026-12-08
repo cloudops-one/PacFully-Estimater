@@ -9,16 +9,20 @@ import hashlib
 import os
 import tempfile
 import uuid
+from copy import deepcopy
 from datetime import date, datetime, timezone
 from math import ceil, isfinite
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from auth import get_formula_user, require_admin
+from auth import get_formula_user, require_admin, require_formula_access
+from ai.estimator_chat import request_estimator_chat
 from ai.layout_reader import extract_pdf_layout
 from component_process import (
     PROCESS_TO_MODULE,
@@ -168,6 +172,7 @@ class GlueLine(BaseModel):
     area_sq_in: float = Field(default=0, ge=0)
     gsm: float = Field(default=20, ge=0)
     rate_per_kg: float = Field(default=90, ge=0)
+    rate_is_override: bool | None = None
 
 class AccessoryLine(BaseModel):
     name: str = "Accessory"
@@ -237,12 +242,14 @@ class EstimateInput(BaseModel):
     lam_master_rate:           float | None = Field(default=None, ge=0)
     lam_override_rate:         float | None = Field(default=None, ge=0)
     glue_rate_per_kg:          float = Field(default=90, ge=0)
+    glue_override_rate:        float | None = Field(default=None, ge=0)
     glue_lines: list[GlueLine] = Field(default_factory=lambda: [
         GlueLine(name="Top Wrapper", area_sq_in=620),
         GlueLine(name="Bottom Wrapper", area_sq_in=480),
     ])
     punching_material:              str   = "Kappa"
     punching_machine_rate_per_hour: float = Field(default=400, ge=0)
+    punching_override_rate: float | None = Field(default=None, ge=0)
     punching_speed:                float | None = Field(default=None, gt=0)
     punching_setup_hours:          float | None = Field(default=None, ge=0)
     embellishment_area_sq_in:       float = Field(default=24, ge=0)
@@ -284,6 +291,15 @@ class EstimateInput(BaseModel):
     foil_stamp_die_rate_per_sq_cm: float | None = Field(default=5, ge=0)
     eb_method: str   = "box"
     eb_value:  float = Field(default=0, ge=0)
+
+class EstimatorChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+class EstimatorChatRequest(BaseModel):
+    messages: list[EstimatorChatMessage] = Field(min_length=1, max_length=20)
+    inputs: dict[str, object] = Field(default_factory=dict)
+    form: dict[str, object] = Field(default_factory=dict)
 
 class KappaModuleInput(BaseModel):
     quantity: int = Field(gt=0)
@@ -329,11 +345,14 @@ class LaminationModuleInput(BaseModel):
 class GlueModuleInput(BaseModel):
     quantity: int = Field(gt=0)
     glue_lines: list[GlueLine]
+    glue_rate_per_kg: float = Field(default=90, ge=0)
+    glue_override_rate: float | None = Field(default=None, ge=0)
 
 class PunchingModuleInput(BaseModel):
     quantity: int = Field(gt=0)
     punching_material: str = "Kappa"
     punching_machine_rate_per_hour: float = Field(ge=0)
+    punching_override_rate: float | None = Field(default=None, ge=0)
     punching_speed: float | None = Field(default=None, gt=0)
     punching_setup_hours: float | None = Field(default=None, ge=0)
     wrapper_final_sheets: int | None = Field(default=None, gt=0)
@@ -446,13 +465,14 @@ def _effective_rate(override_rate, master_rate, fallback_rate):
 def _calculate_kappa(p, formulas=DEFAULT_FORMULAS):
     qty = p.quantity
     eff_kappa_gsm = p.kappa_gsm_at_1mm * p.kappa_thickness_mm
+    # Sheet area: L(in) × W(in) × 0.00064516 (Excel formula reference)
     kappa_area_m2 = (p.kappa_sheet_length_mm / 25.4) * (p.kappa_sheet_width_mm / 25.4) * 0.00064516
     kappa_kg_sheet = kappa_area_m2 * eff_kappa_gsm / 1000
-    kappa_base = ceil(qty / p.kappa_ups)
-    kappa_waste = ceil(kappa_base * p.kappa_wastage_percent / 100)
-    kappa_final = kappa_base + kappa_waste
-    kappa_kg = kappa_final * kappa_kg_sheet
-    rate           = _effective_rate(p.kappa_override_rate, p.kappa_master_rate, p.kappa_rate_per_kg)
+    # Excel: CEILING(qty/ups × (1 + scrap%), 5)
+    from math import ceil as _ceil
+    total_sheets = int(_ceil((qty / p.kappa_ups) * (1 + p.kappa_wastage_percent / 100) / 5) * 5)
+    kappa_kg = total_sheets * kappa_kg_sheet
+    rate = _effective_rate(p.kappa_override_rate, p.kappa_master_rate, p.kappa_rate_per_kg)
     kappa_per_sheet_cost = kappa_kg_sheet * rate
     kappa_total = evaluate_formula("kappa_complete_total_cost", {
         "quantity": qty,
@@ -464,16 +484,16 @@ def _calculate_kappa(p, formulas=DEFAULT_FORMULAS):
         "thickness_mm": p.kappa_thickness_mm,
         "rate_per_kg": rate,
     }, formulas)
+    theoretical = qty / p.kappa_ups
     line = _costing_line("Kappa", kappa_total, qty, [
         ("Effective GSM",    f"{p.kappa_gsm_at_1mm} × {p.kappa_thickness_mm} = {eff_kappa_gsm}"),
-        ("Sheet area",       f"{p.kappa_sheet_length_mm / 25.4:g} × {p.kappa_sheet_width_mm / 25.4:g} in = {kappa_area_m2:.6f} m²"),
+        ("Sheet area (m²)",  f"{p.kappa_sheet_length_mm/25.4:g} × {p.kappa_sheet_width_mm/25.4:g} × 0.00064516 = {kappa_area_m2:.6f}"),
         ("KG / sheet",       f"{kappa_area_m2:.6f} × {eff_kappa_gsm} / 1,000 = {kappa_kg_sheet:.6f} kg"),
-        ("Base sheets",      f"CEILING({qty} / {p.kappa_ups}) = {kappa_base}"),
-        ("Wastage sheets",   f"CEILING({kappa_base} × {p.kappa_wastage_percent}% / 100) = {kappa_waste}"),
-        ("Final sheets",     f"{kappa_base} + {kappa_waste} = {kappa_final}"),
-        ("Total KG",         f"{kappa_final} × {kappa_kg_sheet:.6f} = {kappa_kg:.4f} kg"),
+        ("Theoretical sheets",f"{qty} / {p.kappa_ups} = {theoretical:.2f}"),
+        ("Total sheets",     f"CEILING({theoretical:.2f} × {1 + p.kappa_wastage_percent/100}, 5) = {total_sheets}"),
+        ("Total KG",         f"{total_sheets} × {kappa_kg_sheet:.6f} = {kappa_kg:.4f} kg"),
         ("Effective rate",   f"₹{rate:g} / kg"),
-        ("Per Sheet Cost",   f"{kappa_kg_sheet:.6f} × ₹{rate:g} = ₹{kappa_per_sheet_cost:.2f} / sheet"),
+        ("Per Sheet Cost",   f"{kappa_kg_sheet:.6f} × ₹{rate:g} = ₹{kappa_per_sheet_cost:.4f} / sheet"),
         ("Total Cost",       f"{kappa_kg:.4f} × ₹{rate:g} = ₹{kappa_total:.4f}"),
         ("Cost / Box",       f"₹{kappa_total:.4f} / {qty} = ₹{kappa_total / qty:.4f}"),
     ], kappa_per_sheet_cost, "sheet", formulas["kappa_complete_total_cost"], formulas)
@@ -507,12 +527,14 @@ def _calculate_insert(p, formulas=DEFAULT_FORMULAS):
 
 def _calculate_wrapper(p, formulas=DEFAULT_FORMULAS):
     qty = p.quantity
-    wrapper_base = ceil(qty / p.wrapper_ups)
-    wrapper_waste = ceil(wrapper_base * p.wrapper_wastage_percent / 100)
-    wrapper_final = wrapper_base + wrapper_waste + p.wrapper_make_ready_sheets
-    wrapper_kg_sh = p.wrapper_sheet_length_mm * p.wrapper_sheet_width_mm * p.wrapper_gsm / 1000000000
-    wrapper_kg = wrapper_final * wrapper_kg_sh
-    rate           = _effective_rate(p.wrapper_override_rate, p.wrapper_master_rate, p.wrapper_rate_per_kg)
+    theoretical = qty / p.wrapper_ups
+    # Excel: CEILING(theoretical × (1+scrap%) + make_ready, 5)
+    from math import ceil as _ceil
+    total_sheets = int(_ceil((theoretical * (1 + p.wrapper_wastage_percent / 100) + p.wrapper_make_ready_sheets) / 5) * 5)
+    # KG formula: L(in) × W(in) × 0.00064516 × GSM / 1000  (matches Excel)
+    wrapper_kg_sh = (p.wrapper_sheet_length_mm / 25.4) * (p.wrapper_sheet_width_mm / 25.4) * 0.00064516 * p.wrapper_gsm / 1000
+    wrapper_kg = total_sheets * wrapper_kg_sh
+    rate = _effective_rate(p.wrapper_override_rate, p.wrapper_master_rate, p.wrapper_rate_per_kg)
     wrapper_total = evaluate_formula("wrapper_complete_total_cost", {
         "quantity": qty, "ups": p.wrapper_ups, "wastage_percent": p.wrapper_wastage_percent,
         "make_ready_sheets": p.wrapper_make_ready_sheets, "sheet_length_mm": p.wrapper_sheet_length_mm,
@@ -520,12 +542,17 @@ def _calculate_wrapper(p, formulas=DEFAULT_FORMULAS):
     }, formulas)
     wrapper_per_sheet = wrapper_kg_sh * rate
     line = _costing_line("Wrapper", wrapper_total, qty, [
-        ("Base sheets",      wrapper_base), ("Wastage sheets", wrapper_waste),
-        ("Make-ready",       p.wrapper_make_ready_sheets),
-        ("Final sheets",     wrapper_final), ("Total KG", f"{wrapper_kg:.4f}"),
-        ("Per Sheet Cost",   f"{wrapper_kg_sh:.4f} × ₹{rate:g} = ₹{wrapper_per_sheet:.2f} / sheet"),
+        ("Theoretical sheets",f"CEILING({qty} / {p.wrapper_ups}) = {theoretical:.2f}"),
+        ("Total sheets",      f"CEILING({theoretical:.2f} × {1 + p.wrapper_wastage_percent/100} + {p.wrapper_make_ready_sheets}, 5) = {total_sheets}"),
+        ("Sheet area (m²)",   f"{p.wrapper_sheet_length_mm/25.4:g} × {p.wrapper_sheet_width_mm/25.4:g} × 0.00064516 = {(p.wrapper_sheet_length_mm/25.4)*(p.wrapper_sheet_width_mm/25.4)*0.00064516:.6f}"),
+        ("KG / sheet",        f"... × {p.wrapper_gsm} / 1000 = {wrapper_kg_sh:.6f} kg"),
+        ("Total KG",          f"{total_sheets} × {wrapper_kg_sh:.6f} = {wrapper_kg:.4f}"),
+        ("Effective rate",    f"₹{rate:g} / kg"),
+        ("Per Sheet Cost",    f"{wrapper_kg_sh:.6f} × ₹{rate:g} = ₹{wrapper_per_sheet:.4f} / sheet"),
+        ("Total Cost",        f"{wrapper_kg:.4f} × ₹{rate:g} = ₹{wrapper_total:.4f}"),
+        ("Cost / Box",        f"₹{wrapper_total:.4f} / {qty} = ₹{wrapper_total / qty:.4f}"),
     ], wrapper_per_sheet, "sheet", formulas["wrapper_complete_total_cost"], formulas)
-    return line, wrapper_final
+    return line, total_sheets
 
 def _calculate_printing(p, wrapper_final, formulas=DEFAULT_FORMULAS):
     pr             = PRINT_RATES.get(p.print_sheet_size, PRINT_RATES["28x40"])
@@ -562,13 +589,19 @@ def _calculate_glue(p, formulas=DEFAULT_FORMULAS):
     component_costs = []
     trace = [("Formula", "Area × 0.00064516 × GSM / 1000 × rate/kg × quantity")]
     for glue_line in p.glue_lines:
+        rate = glue_line.rate_per_kg
+        is_line_override = glue_line.rate_is_override
+        if is_line_override is None:
+            is_line_override = rate != p.glue_rate_per_kg
+        if not is_line_override and p.glue_override_rate is not None:
+            rate = p.glue_override_rate
         kg_per_box = glue_line.area_sq_in * 0.00064516 * glue_line.gsm / 1000
-        component_cost = kg_per_box * glue_line.rate_per_kg * p.quantity
+        component_cost = kg_per_box * rate * p.quantity
         component_costs.append(component_cost)
         trace.extend([
             (f"{glue_line.name} · Area (sq.in)", glue_line.area_sq_in),
             (f"{glue_line.name} · GSM", glue_line.gsm),
-            (f"{glue_line.name} · Rate / kg", f"₹{glue_line.rate_per_kg:g}"),
+            (f"{glue_line.name} · Rate / kg", f"₹{rate:g}"),
             (f"{glue_line.name} · KG / box", f"{kg_per_box:.6f}"),
             (f"{glue_line.name} · Total cost", f"₹{component_cost:.4f}"),
         ])
@@ -589,20 +622,28 @@ def _calculate_punching(p, wrapper_final, formulas=DEFAULT_FORMULAS):
         punch["setup_hours"] = configured_setup
     is_wrapper = p.punching_material == "Wrapper"
     punch_quantity = int((wrapper_final or 0) if is_wrapper else p.quantity)
-    prod_hrs = punch_quantity / punch["speed"]
+    # Excel: CEILING(sheets / speed, 0.25)
+    from math import ceil as _ceil
+    prod_hrs_raw = punch_quantity / punch["speed"]
+    prod_hrs = _ceil(prod_hrs_raw / 0.25) * 0.25   # CEILING to nearest 0.25
+    machine_rate = p.punching_override_rate if p.punching_override_rate is not None else p.punching_machine_rate_per_hour
     punching_total = evaluate_formula("punching_complete_total_cost", {
         "wrapper_final_sheets": wrapper_final or 0, "is_wrapper": 1 if is_wrapper else 0,
         "quantity": p.quantity, "speed": punch["speed"], "setup_hours": punch["setup_hours"],
-        "machine_rate": p.punching_machine_rate_per_hour,
+        "machine_rate": machine_rate,
     }, formulas)
     punch_unit = "sheet" if p.punching_material == "Wrapper" else "box"
     punch_unit_count = punch_quantity if punch_unit == "sheet" else p.quantity
     return _costing_line("Punching", punching_total, p.quantity, [
-        ("Speed",            punch["speed"]),
-        ("Production hrs",   f"{prod_hrs:.4f}"),
+        ("Speed",            f"{punch['speed']} sheets / hr"),
+        ("Input sheets",     punch_quantity),
+        ("Prod hrs raw",     f"{punch_quantity} / {punch['speed']} = {prod_hrs_raw:.4f}"),
+        ("Prod hrs (CEILING to 0.25)", f"= {prod_hrs}"),
         ("Setup hrs",        punch["setup_hours"]),
-        ("Machine rate",     f"₹{p.punching_machine_rate_per_hour:.2f} / hr"),
-        ("Cost / Box",       f"₹{punching_total / p.quantity:.2f}"),
+        ("Total hrs",        f"{prod_hrs} + {punch['setup_hours']} = {prod_hrs + punch['setup_hours']}"),
+        ("Machine rate",     f"₹{machine_rate:.2f} / hr"),
+        ("Total Cost",       f"{prod_hrs + punch['setup_hours']} × ₹{machine_rate:.2f} = ₹{punching_total:.2f}"),
+        ("Cost / Box",       f"₹{punching_total:.2f} / {p.quantity} = ₹{punching_total / p.quantity:.4f}"),
     ], punching_total / punch_unit_count if punch_unit_count else 0, punch_unit, formulas["punching_complete_total_cost"], formulas)
 
 def _calculate_embellishments(p, formulas=DEFAULT_FORMULAS):
@@ -840,6 +881,10 @@ def _component_estimate_input(p, component, process, module, master_rates=None):
     values = p.model_dump(exclude={"components"})
     if master_rates is not None:
         values.update(_component_master_values(p, component, process, module, master_rates))
+    if module == "Glue" and p.glue_override_rate is not None:
+        values["glue_rate_per_kg"] = p.glue_override_rate
+    elif module == "Punching" and p.punching_override_rate is not None:
+        values["punching_machine_rate_per_hour"] = p.punching_override_rate
     values.update(component.process_inputs.get(module, {}))
     values.update(component.process_inputs.get(process, {}))
     values["quantity"] = p.quantity
@@ -1330,7 +1375,7 @@ def extract_layout(file: UploadFile, current=Depends(get_formula_user)):
     return extraction
 
 @router.get("/formulas")
-def get_formula_config(db: Session = Depends(get_db), current=Depends(_require_config_permission("MASTER_CONFIG_VIEW"))):
+def get_formula_config(db: Session = Depends(get_db), current=Depends(require_formula_access)):
     formulas = _active_formulas(db)
     return {
         "version": _configuration_version(formulas),
@@ -1341,7 +1386,7 @@ def get_formula_config(db: Session = Depends(get_db), current=Depends(_require_c
     }
 
 @router.put("/formulas")
-def update_formula_config(body: FormulaConfigUpdate, db: Session = Depends(get_db), current=Depends(_require_config_permission("MASTER_CONFIG_EDIT"))):
+def update_formula_config(body: FormulaConfigUpdate, db: Session = Depends(get_db), current=Depends(require_formula_access)):
     config = db.query(FormulaConfiguration).filter(FormulaConfiguration.id == 1).first()
     previous = _active_formulas(db)
     try:
@@ -1439,6 +1484,376 @@ def calculate_estimate(payload: EstimateInput, db: Session = Depends(get_db)):
         return _run_calculation(payload, _active_formulas(db), _effective_master_rates(master_record))
     except (ValueError, TypeError, ZeroDivisionError, OverflowError) as exc:
         raise HTTPException(422, f"Configured formula could not be evaluated: {exc}") from exc
+
+def _set_estimator_chat_path(target, path, value, allow_new_root=False):
+    if not path.startswith("/") or path == "/":
+        raise ValueError("The assistant returned an invalid input path")
+    parts = [part.replace("~1", "/").replace("~0", "~") for part in path[1:].split("/")]
+    root = parts[0]
+    if root not in EstimateInput.model_fields or root == "layout_extraction":
+        raise ValueError("The assistant tried to change a protected or unknown input")
+    if root == "components":
+        if len(parts) < 3 or parts[1] == "":
+            raise ValueError("Choose a specific component value to change")
+        if parts[2] not in {"component_name", "material", "processes", "process_inputs"}:
+            raise ValueError("Extracted source data cannot be changed through chat")
+    if not isinstance(value, (str, int, float, bool, type(None))):
+        raise ValueError("Only individual input values can be changed")
+    if isinstance(value, float) and not isfinite(value):
+        raise ValueError("Input values must be finite numbers")
+
+    node = target
+    for part in parts[:-1]:
+        if isinstance(node, dict):
+            if part not in node:
+                raise ValueError("The assistant tried to change an input that is not in this estimate")
+            node = node[part]
+        elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
+            node = node[int(part)]
+        else:
+            raise ValueError("The assistant returned an invalid input path")
+
+    final = parts[-1]
+    if isinstance(node, dict):
+        if final not in node and not (len(parts) == 1 and allow_new_root):
+            raise ValueError("The assistant tried to change an input that is not in this estimate")
+        node[final] = value
+    elif isinstance(node, list) and final.isdigit() and int(final) < len(node):
+        node[int(final)] = value
+    else:
+        raise ValueError("The assistant returned an invalid input path")
+
+def _margin_for_target_selling_price(cost_per_box, target_price, formulas):
+    def price_at(margin):
+        return evaluate_formula(
+            "selling_price_per_box",
+            {"cost_per_box": cost_per_box, "margin_percent": margin},
+            formulas,
+        )
+
+    sample_margins = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99.99]
+    try:
+        sample_prices = [price_at(margin) for margin in sample_margins]
+    except (ValueError, TypeError, ZeroDivisionError, OverflowError):
+        return None
+    if any(right < left for left, right in zip(sample_prices, sample_prices[1:])):
+        return None
+    if target_price < sample_prices[0] or target_price > sample_prices[-1]:
+        return None
+
+    lower, upper = 0.0, 99.99
+    try:
+        for _ in range(48):
+            midpoint = (lower + upper) / 2
+            if price_at(midpoint) < target_price:
+                lower = midpoint
+            else:
+                upper = midpoint
+    except (ValueError, TypeError, ZeroDivisionError, OverflowError):
+        return None
+    return round((lower + upper) / 2, 4)
+
+def _compact_estimator_chat_value(value, depth=0):
+    if isinstance(value, str):
+        return value[:300]
+    if isinstance(value, dict):
+        if depth >= 6:
+            return "[details omitted]"
+        return {
+            str(key): _compact_estimator_chat_value(item, depth + 1)
+            for key, item in list(value.items())[:40]
+        }
+    if isinstance(value, list):
+        if depth >= 6:
+            return "[details omitted]"
+        return [_compact_estimator_chat_value(item, depth + 1) for item in value[:20]]
+    return value
+
+
+def _estimator_chat_context_form(form):
+    context = deepcopy(form)
+    extraction = context.get("layout_extraction")
+    if isinstance(extraction, dict):
+        fields = extraction.get("document_fields")
+        if isinstance(fields, dict):
+            context["layout_extraction"] = {
+                "document_fields": {
+                    key: {
+                        field_key: field[field_key]
+                        for field_key in ("value", "normalized_value", "unit", "review_status")
+                        if field_key in field
+                    }
+                    for key, field in list(fields.items())[:30]
+                    if isinstance(field, dict)
+                },
+                "source": extraction.get("source"),
+            }
+        else:
+            context["layout_extraction"] = {}
+    components = context.get("components")
+    if isinstance(components, list):
+        context["components"] = [
+            {
+                key: component[key]
+                for key in ("component_name", "material", "processes", "process_inputs")
+                if key in component
+            }
+            for component in components[:30]
+            if isinstance(component, dict)
+        ]
+    return _compact_estimator_chat_value(context)
+
+
+def _estimator_project_context(db: Session):
+    customer_count = db.query(func.count(Customer.id)).scalar() or 0
+    active_customer_count = (
+        db.query(func.count(Customer.id))
+        .filter(Customer.is_active == True)
+        .scalar()
+        or 0
+    )
+    estimate_count = db.query(func.count(Estimate.id)).scalar() or 0
+    quotation_count = db.query(func.count(Quotation.id)).scalar() or 0
+
+    estimate_statuses = dict(
+        db.query(Estimate.status, func.count(Estimate.id))
+        .group_by(Estimate.status)
+        .all()
+    )
+    quotation_statuses = dict(
+        db.query(Quotation.status, func.count(Quotation.id))
+        .group_by(Quotation.status)
+        .all()
+    )
+    totals = db.query(
+        func.coalesce(func.sum(Estimate.order_quantity), 0),
+        func.coalesce(func.sum(Estimate.order_value), 0),
+    ).one()
+
+    customers = (
+        db.query(Customer)
+        .order_by(Customer.id)
+        .limit(50)
+        .all()
+    )
+    estimates = (
+        db.query(Estimate)
+        .order_by(Estimate.created_at.desc(), Estimate.id.desc())
+        .limit(30)
+        .all()
+    )
+    quotations = (
+        db.query(Quotation)
+        .order_by(Quotation.created_at.desc(), Quotation.id.desc())
+        .limit(30)
+        .all()
+    )
+
+    return {
+        "coverage": {
+            "customer_records_included": len(customers),
+            "customer_records_available": customer_count,
+            "estimate_records_included": len(estimates),
+            "estimate_records_available": estimate_count,
+            "quotation_records_included": len(quotations),
+            "quotation_records_available": quotation_count,
+        },
+        "totals": {
+            "customers": customer_count,
+            "active_customers": active_customer_count,
+            "inactive_customers": customer_count - active_customer_count,
+            "estimates": estimate_count,
+            "estimates_by_status": estimate_statuses,
+            "quotations": quotation_count,
+            "quotations_by_status": quotation_statuses,
+            "estimated_order_quantity_total": totals[0],
+            "estimated_order_value_total": round(float(totals[1]), 2),
+        },
+        "customers": [
+            {"id": customer.id, "name": customer.name, "active": bool(customer.is_active)}
+            for customer in customers
+        ],
+        "recent_estimates": [
+            {
+                "estimate_number": estimate.estimate_number,
+                "customer_name": estimate.customer_name,
+                "job_name": estimate.job_name,
+                "status": estimate.status,
+                "order_quantity": estimate.order_quantity,
+                "cost_per_box": estimate.cost_per_box,
+                "selling_price_per_box": estimate.selling_price_per_box,
+                "order_value": estimate.order_value,
+                "created_at": estimate.created_at.isoformat() if estimate.created_at else None,
+            }
+            for estimate in estimates
+        ],
+        "recent_quotations": [
+            {
+                "quotation_number": quotation.quotation_number,
+                "doc_type": quotation.doc_type,
+                "customer_name": quotation.customer_name,
+                "job_name": quotation.job_name,
+                "status": quotation.status,
+                "order_quantity": quotation.order_quantity,
+                "unit_price": quotation.unit_price,
+                "grand_total": quotation.grand_total,
+                "created_at": quotation.created_at.isoformat() if quotation.created_at else None,
+            }
+            for quotation in quotations
+        ],
+    }
+
+
+@router.post("/assistant/chat")
+def estimator_assistant_chat(
+    body: EstimatorChatRequest,
+    db: Session = Depends(get_db),
+    current=Depends(get_formula_user),
+):
+    if not os.getenv("OPENROUTER_API_KEY", "").strip():
+        raise HTTPException(503, "AI chat is not configured. Set OPENROUTER_API_KEY on the backend.")
+
+    request_context = {
+        "form": _estimator_chat_context_form(body.form),
+        "project_data": _estimator_project_context(db),
+    }
+    if sum(len(message.content) for message in body.messages) > 24_000:
+        raise HTTPException(413, "Chat history is too large. Start a new assistant conversation.")
+
+    formulas = _active_formulas(db)
+    master_record = db.query(MasterConfiguration).filter(MasterConfiguration.id == 1).first()
+    master_rates = _effective_master_rates(master_record)
+    request_context["master_configuration"] = master_rates
+    context_size = len(json.dumps(request_context, ensure_ascii=False, default=str))
+    if context_size > 60_000:
+        raise HTTPException(413, "Estimator context is too large to send to the AI assistant.")
+    current_result = None
+    try:
+        current_payload = EstimateInput.model_validate(body.inputs)
+        if current_payload.components:
+            current_result = _run_calculation(current_payload, formulas, master_rates)
+    except (ValidationError, ValueError, TypeError, ZeroDivisionError, OverflowError):
+        current_payload = None
+
+    calculation_summary = None
+    if current_result is not None:
+        calculation_summary = {
+            key: current_result.get(key)
+            for key in (
+                "order_quantity", "total_manufacturing_cost", "cost_per_box",
+                "margin_percent", "selling_price_per_box", "order_value",
+            )
+        }
+        calculation_summary["modules"] = [
+            {
+                "module": line.get("module"),
+                "total_cost": line.get("total_cost"),
+                "cost_per_box": line.get("cost_per_box"),
+                "status": line.get("status"),
+            }
+            for line in current_result.get("lines", [])
+        ]
+
+    try:
+        response = request_estimator_chat(
+            [message.model_dump() for message in body.messages],
+            {
+                **request_context,
+                "current_calculation": calculation_summary,
+                "editable_input_fields": [
+                    name for name in EstimateInput.model_fields
+                    if name in body.form and name != "layout_extraction"
+                ],
+            },
+        )
+    except RuntimeError as exc:
+        raise HTTPException(502 if "not configured" not in str(exc) else 503, str(exc)) from exc
+
+    if response["needs_clarification"]:
+        return {**response, "calculation": None}
+
+    updates = response["updates"]
+    has_components = isinstance(body.inputs.get("components"), list) and bool(body.inputs["components"])
+    if updates and not has_components:
+        return {
+            "reply": "Please upload a layout or add at least one estimate component before changing inputs; otherwise there is no component-based estimate to recalculate.",
+            "needs_clarification": True,
+            "updates": [],
+            "calculation": None,
+        }
+    if not updates:
+        return {**response, "calculation": current_result}
+
+    target_price_updates = [
+        update for update in updates
+        if update["path"] == "/target_selling_price_per_box"
+    ]
+    if target_price_updates:
+        if len(target_price_updates) != 1 or len(updates) != 1:
+            raise HTTPException(422, "Request one selling-price change at a time.")
+        if current_payload is None or current_result is None:
+            return {
+                "reply": "Please complete and calculate the estimate first so I can check the manufacturing cost before setting a target selling price.",
+                "needs_clarification": True,
+                "updates": [],
+                "calculation": None,
+            }
+        target_price = target_price_updates[0]["value"]
+        if isinstance(target_price, bool) or not isinstance(target_price, (int, float)) or not isfinite(target_price) or target_price <= 0:
+            raise HTTPException(422, "The target selling price must be a positive finite number.")
+        manufacturing_cost = current_result["cost_per_box"]
+        if manufacturing_cost <= 0:
+            return {
+                "reply": "Please complete and calculate the estimate first so I can check the manufacturing cost before setting a target selling price.",
+                "needs_clarification": True,
+                "updates": [],
+                "calculation": None,
+            }
+        if target_price < manufacturing_cost:
+            return {
+                "reply": (
+                    f"The current manufacturing cost is ₹{manufacturing_cost:,.2f} per box, "
+                    f"so a ₹{target_price:,.2f} selling price would be below cost. "
+                    "Would you like to change a costing input instead?"
+                ),
+                "needs_clarification": True,
+                "updates": [],
+                "calculation": None,
+            }
+        margin = _margin_for_target_selling_price(manufacturing_cost, target_price, formulas)
+        if margin is None or margin >= 100:
+            return {
+                "reply": "I cannot derive a valid margin for that target price using the current selling-price formula. Please choose another target or ask an administrator to review the formula.",
+                "needs_clarification": True,
+                "updates": [],
+                "calculation": None,
+            }
+        updates = [{
+            "path": "/margin_percent",
+            "value": round(margin, 4),
+            "label": "Margin for requested selling price",
+        }]
+        response["reply"] = (
+            f"I set the margin to {margin:.2f}% to target ₹{target_price:,.2f} per box "
+            "before GST. The estimate has been recalculated."
+        )
+
+    updated_form = deepcopy(body.form)
+    updated_inputs = deepcopy(body.inputs)
+    try:
+        for update in updates:
+            _set_estimator_chat_path(updated_form, update["path"], update["value"])
+            _set_estimator_chat_path(updated_inputs, update["path"], update["value"], allow_new_root=True)
+        updated_payload = EstimateInput.model_validate(updated_inputs)
+        updated_result = _run_calculation(updated_payload, formulas, master_rates)
+    except (ValueError, TypeError, ValidationError, ZeroDivisionError, OverflowError) as exc:
+        raise HTTPException(422, f"Unable to apply the requested estimate change: {exc}") from exc
+
+    return {
+        **response,
+        "updates": updates,
+        "calculation": updated_result,
+    }
 
 @router.post("/estimates/calculate/module")
 def calculate_estimate_module(body: ModuleCalculationRequest, db: Session = Depends(get_db)):
@@ -1632,7 +2047,9 @@ def get_customer(customer_id: int, db: Session = Depends(get_db)):
     c = db.query(Customer).filter(Customer.id == customer_id).first()
     if not c:
         raise HTTPException(404, "Customer not found")
-    ests = db.query(Estimate).filter(Estimate.customer_id == customer_id).order_by(Estimate.created_at.desc()).limit(20).all()
+    ests = db.query(Estimate).filter(
+        Estimate.customer_id == customer_id
+    ).order_by(Estimate.created_at.desc(), Estimate.id.desc()).all()
     return {
         "id": c.id, "name": c.name, "contact": c.contact, "email": c.email,
         "phone": c.phone, "address": c.address, "city": c.city, "state": c.state,
@@ -1641,8 +2058,20 @@ def get_customer(customer_id: int, db: Session = Depends(get_db)):
             {
                 "id": e.id, "estimate_number": e.estimate_number,
                 "job_name": e.job_name, "status": e.status,
+                "order_quantity": e.order_quantity,
+                "total_manufacturing_cost": e.total_manufacturing_cost,
                 "cost_per_box": e.cost_per_box, "order_value": e.order_value,
-                "created_at": e.created_at,
+                "selling_price_per_box": e.selling_price_per_box,
+                "input_snapshot": e.input_snapshot,
+                "created_at": e.created_at, "finalized_at": e.finalized_at,
+                "documents": [
+                    {
+                        "id": q.id, "number": q.quotation_number,
+                        "type": q.doc_type, "status": q.status,
+                        "order_value": q.grand_total, "created_at": q.created_at,
+                    }
+                    for q in sorted(e.quotations, key=lambda item: (item.created_at or datetime.min, item.id), reverse=True)
+                ],
             }
             for e in ests
         ],
@@ -1680,6 +2109,143 @@ def list_estimates(db: Session = Depends(get_db)):
         }
         for e in rows
     ]
+
+
+@router.get("/analytics")
+def get_analytics(
+    start_date: date | None = None,
+    end_date: date | None = None,
+    db: Session = Depends(get_db),
+):
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(422, "Start date must be on or before end date.")
+
+    estimate_query = db.query(Estimate)
+    quotation_query = db.query(Quotation)
+    if start_date:
+        range_start = datetime.combine(start_date, datetime.min.time())
+        estimate_query = estimate_query.filter(Estimate.created_at >= range_start)
+        quotation_query = quotation_query.filter(Quotation.created_at >= range_start)
+    if end_date:
+        range_end = datetime.combine(end_date, datetime.max.time())
+        estimate_query = estimate_query.filter(Estimate.created_at <= range_end)
+        quotation_query = quotation_query.filter(Quotation.created_at <= range_end)
+
+    estimates = estimate_query.order_by(Estimate.created_at, Estimate.id).all()
+    quotations = quotation_query.all()
+    cost_query = (
+        db.query(CostLine.module, func.sum(CostLine.total_cost))
+        .join(Estimate, CostLine.estimate_id == Estimate.id)
+    )
+    if start_date:
+        cost_query = cost_query.filter(Estimate.created_at >= range_start)
+    if end_date:
+        cost_query = cost_query.filter(Estimate.created_at <= range_end)
+    cost_lines = cost_query.group_by(CostLine.module).all()
+
+    monthly = {}
+    first_month = start_date or min(
+        (estimate.created_at.date() for estimate in estimates if estimate.created_at),
+        default=None,
+    )
+    if first_month:
+        month_cursor = first_month.replace(day=1)
+        last_month = (end_date or date.today()).replace(day=1)
+        while month_cursor <= last_month:
+            monthly[month_cursor.strftime("%Y-%m")] = {
+                "order_value": 0.0,
+                "estimate_count": 0,
+            }
+            month_cursor = (
+                month_cursor.replace(year=month_cursor.year + 1, month=1)
+                if month_cursor.month == 12
+                else month_cursor.replace(month=month_cursor.month + 1)
+            )
+    customer_values = {}
+    for estimate in estimates:
+        if estimate.created_at:
+            period = estimate.created_at.strftime("%Y-%m")
+            bucket = monthly.setdefault(period, {"order_value": 0.0, "estimate_count": 0})
+            bucket["order_value"] += estimate.order_value or 0
+            bucket["estimate_count"] += 1
+        name = (estimate.customer_name or "").strip() or "Unassigned"
+        customer_values[name] = customer_values.get(name, 0.0) + (estimate.order_value or 0)
+
+    total_cost = sum(float(amount or 0) for _, amount in cost_lines)
+    modules = [
+        {
+            "name": name or "Other",
+            "total_cost": round(float(amount or 0), 2),
+            "share_percent": round(float(amount or 0) / total_cost * 100, 2) if total_cost else 0,
+        }
+        for name, amount in sorted(cost_lines, key=lambda row: float(row[1] or 0), reverse=True)
+    ]
+    customer_total = sum(customer_values.values())
+    top_customers = [
+        {
+            "name": name,
+            "order_value": round(value, 2),
+            "share_percent": round(value / customer_total * 100, 2) if customer_total else 0,
+        }
+        for name, value in sorted(customer_values.items(), key=lambda row: row[1], reverse=True)[:5]
+    ]
+    if len(customer_values) > 5:
+        top_customers.append({
+            "name": "Others",
+            "order_value": round(customer_total - sum(row["order_value"] for row in top_customers), 2),
+            "share_percent": round(
+                (customer_total - sum(row["order_value"] for row in top_customers)) / customer_total * 100,
+                2,
+            ) if customer_total else 0,
+        })
+
+    quotation_count = len(quotations)
+    accepted_count = sum(quotation.status == "Accepted" for quotation in quotations)
+    estimate_count = len(estimates)
+    return {
+        "date_range": {
+            "start_date": start_date.isoformat() if start_date else None,
+            "end_date": end_date.isoformat() if end_date else None,
+        },
+        "summary": {
+            "estimate_count": estimate_count,
+            "order_value": round(sum(estimate.order_value or 0 for estimate in estimates), 2),
+            "average_cost_per_box": round(
+                sum(estimate.cost_per_box or 0 for estimate in estimates) / estimate_count,
+                2,
+            ) if estimate_count else 0,
+            "quotation_count": quotation_count,
+            "sent_quotation_count": sum(quotation.status == "Sent" for quotation in quotations),
+            "accepted_quotation_count": accepted_count,
+            "conversion_rate": round(accepted_count / quotation_count * 100, 2) if quotation_count else 0,
+        },
+        "monthly": [
+            {
+                "period": period,
+                "month": datetime.strptime(period, "%Y-%m").strftime("%b %Y"),
+                "order_value": round(values["order_value"], 2),
+                "estimate_count": values["estimate_count"],
+            }
+            for period, values in sorted(monthly.items())
+        ],
+        "modules": modules,
+        "top_customers": top_customers,
+        "recent_estimates": [
+            {
+                "id": estimate.id,
+                "estimate_number": estimate.estimate_number,
+                "customer_name": estimate.customer_name or "Unassigned",
+                "job_name": estimate.job_name or "—",
+                "status": estimate.status,
+                "order_quantity": estimate.order_quantity or 0,
+                "cost_per_box": round(estimate.cost_per_box or 0, 2),
+                "order_value": round(estimate.order_value or 0, 2),
+                "created_at": estimate.created_at.isoformat() if estimate.created_at else None,
+            }
+            for estimate in reversed(estimates[-5:])
+        ],
+    }
+
 
 @router.get("/estimates/{estimate_id}")
 def get_estimate(estimate_id: int, db: Session = Depends(get_db)):

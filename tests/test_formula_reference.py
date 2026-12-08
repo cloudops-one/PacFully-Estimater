@@ -50,6 +50,13 @@ def test_each_cost_module_exposes_one_complete_formula():
     assert visible_formulas["Estimate Totals"] == ["estimate_total_cost"]
     assert visible_formulas["Accessories"] == ["accessories_total_cost"]
     assert visible_formulas["Quotation / Proforma"] == ["quotation_complete_grand_total"]
+    assert all(
+        isinstance(FORMULA_DEFINITIONS[key].get("human_formula"), list)
+        and FORMULA_DEFINITIONS[key]["human_formula"]
+        and all(isinstance(step, str) and step for step in FORMULA_DEFINITIONS[key]["human_formula"])
+        for keys in visible_formulas.values()
+        for key in keys
+    )
 
 
 def test_complete_quotation_formula_calculates_subtotal_plus_gst():
@@ -449,10 +456,15 @@ def test_public_access_keeps_administrator_routes_protected(monkeypatch):
     from fastapi.testclient import TestClient
 
     monkeypatch.setattr(auth, "PUBLIC_APP_ACCESS", True)
+    monkeypatch.setattr(auth, "FORMULA_ACCESS_CODE", "formula-test-code")
     client = TestClient(app)
 
     assert client.get("/api/master-config").status_code == 200
-    assert client.get("/api/formulas").status_code == 200
+    assert client.get("/api/formulas").status_code == 401
+    formula_access = client.post("/api/auth/formula-access", json={"code": "formula-test-code"})
+    assert formula_access.status_code == 200
+    formula_headers = {"Authorization": f"Bearer {formula_access.json()['access_token']}"}
+    assert client.get("/api/formulas", headers=formula_headers).status_code == 200
     baseline_calculation = client.post("/api/estimates/calculate", json={"quantity": 1000})
     assert baseline_calculation.status_code == 200
     updated = client.put("/api/master-config", json={"rates": {"kappa_rate_per_kg": 82}})
@@ -466,7 +478,7 @@ def test_public_access_keeps_administrator_routes_protected(monkeypatch):
     assert cleared_wastage.json()["rates"]["wrapper_wastage_percent"] is None
     original_formulas = {
         key: definition["expression"]
-        for key, definition in client.get("/api/formulas").json()["formulas"].items()
+        for key, definition in client.get("/api/formulas", headers=formula_headers).json()["formulas"].items()
     }
     updated_formulas = client.put(
         "/api/formulas",
@@ -474,6 +486,7 @@ def test_public_access_keeps_administrator_routes_protected(monkeypatch):
             "selling_price_per_box": "cost_per_box",
             "estimate_total_cost": "sum(module_totals) * 2",
         }},
+        headers=formula_headers,
     )
     assert updated_formulas.status_code == 200
     assert updated_formulas.json()["formulas"]["selling_price_per_box"] == "cost_per_box"
@@ -482,7 +495,11 @@ def test_public_access_keeps_administrator_routes_protected(monkeypatch):
     assert live_calculation.json()["total_manufacturing_cost"] == pytest.approx(
         baseline_calculation.json()["total_manufacturing_cost"] * 2
     )
-    assert client.put("/api/formulas", json={"formulas": original_formulas}).status_code == 200
+    assert client.put(
+        "/api/formulas",
+        json={"formulas": original_formulas},
+        headers=formula_headers,
+    ).status_code == 200
     assert client.get("/api/settings").status_code == 401
     assert client.put("/api/settings", json={}).status_code == 401
     assert client.get("/api/audit-log").status_code == 401

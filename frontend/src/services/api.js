@@ -27,9 +27,9 @@ function formatErrorDetail(detail, fallback) {
   return fallback;
 }
 
-async function request(method, path, body, responseType = 'json') {
+async function request(method, path, body, responseType = 'json', tokenOverride) {
   const headers = { 'Content-Type': 'application/json' };
-  const tok = getToken();
+  const tok = tokenOverride ?? getToken();
   if (tok) headers['Authorization'] = `Bearer ${tok}`;
 
   const opts = { method, headers };
@@ -86,9 +86,17 @@ export const extractLayout = async file => {
 
 // ── Costing engine (stateless) ──────────────────────────────
 export const calculateEstimate = (payload) => post('/estimates/calculate', payload);
+export const chatWithEstimator = (payload) => post('/assistant/chat', payload);
 
 // ── Estimates ───────────────────────────────────────────────
 export const listEstimates    = ()    => get('/estimates');
+export const getAnalytics     = (startDate, endDate) => {
+  const params = new URLSearchParams();
+  if (startDate) params.set('start_date', startDate);
+  if (endDate) params.set('end_date', endDate);
+  const query = params.toString();
+  return get(`/analytics${query ? `?${query}` : ''}`);
+};
 export const getEstimate      = (id)  => get(`/estimates/${id}`);
 export const saveEstimate     = (p)   => post('/estimates', p);
 export const finalizeEstimate = (id)  => post(`/estimates/${id}/finalize`);
@@ -103,8 +111,15 @@ export const deleteCustomer = (id)  => del(`/customers/${id}`);
 // ── Master configuration ───────────────────────────────────
 export const getMasterConfig = () => get('/master-config');
 export const saveMasterConfig = (rates) => put('/master-config', { rates });
-export const getFormulaConfig = () => get('/formulas');
-export const saveFormulaConfig = (formulas) => put('/formulas', { formulas });
+export const getFormulaAccess = () => sessionStorage.getItem('pac_formula_token') || '';
+export const clearFormulaAccess = () => sessionStorage.removeItem('pac_formula_token');
+export const unlockFormulaAccess = async code => {
+  const response = await post('/auth/formula-access', { code });
+  sessionStorage.setItem('pac_formula_token', response.access_token);
+  return response;
+};
+export const getFormulaConfig = () => request('GET', '/formulas', undefined, 'json', getFormulaAccess());
+export const saveFormulaConfig = formulas => request('PUT', '/formulas', { formulas }, 'json', getFormulaAccess());
 export const getSystemSettings = () => get('/settings');
 export const saveSystemSettings = (settings) => put('/settings', settings);
 

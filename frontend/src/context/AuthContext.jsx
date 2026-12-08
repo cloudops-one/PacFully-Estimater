@@ -138,6 +138,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('pac_token');
     localStorage.removeItem('pac_user');
     localStorage.removeItem('pac_testing_session');
+    sessionStorage.removeItem('pac_formula_token');
     setToken(null);
     setUser(null);
   }, []);

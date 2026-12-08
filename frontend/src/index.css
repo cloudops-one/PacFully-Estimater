@@ -3,6 +3,9 @@
    Brand: #FF5A3A orange, #F7F8FA background, Inter + Manrope
    ============================================================ */
 
+@keyframes pacfully-spin { to { transform: rotate(360deg); } }
+.spin { animation: pacfully-spin 1s linear infinite; }
+
 :root {
   --orange: #FF5A3A;
   --orange-hover: #E84D2F;
@@ -758,6 +761,25 @@ tbody tr:hover td { background: #FAFBFC; }
 .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
 .grid-col-6-4 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
 .grid-col-4-6 { display: grid; grid-template-columns: 1fr 1.5fr; gap: 16px; }
+.cost-driver-row {
+  display: grid;
+  grid-template-columns: minmax(72px, 88px) minmax(40px, 1fr) minmax(120px, max-content);
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.cost-driver-label { min-width: 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.cost-driver-value {
+  min-width: 0;
+  color: var(--ink);
+  font-family: 'Manrope', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
 
 /* ── Tag / chip ──────────────────────────────────────────── */
 .tag {
@@ -876,6 +898,9 @@ tbody tr:hover td { background: #FAFBFC; }
   .metric-grid { gap: 8px; }
   .metric-card { padding: 14px; min-width: 0; }
   .metric-card-value { font-size: 20px; overflow-wrap: anywhere; }
+  .cost-driver-row { grid-template-columns: minmax(60px, 76px) minmax(24px, 1fr) minmax(112px, max-content); gap: 7px; }
+  .cost-driver-label { font-size: 11px; }
+  .cost-driver-value { font-size: 10px; }
   .form-grid-2, .form-grid-3, .form-grid-4 { grid-template-columns: 1fr; }
   .rate-config { grid-template-columns: 1fr 1fr; padding: 12px; }
   .action-row { align-items: stretch; flex-direction: column; }
@@ -903,4 +928,9 @@ tbody tr:hover td { background: #FAFBFC; }
   .metric-grid { grid-template-columns: 1fr; }
   .rate-config { grid-template-columns: 1fr; }
   .component-shared-grid, .module-component-row .component-process-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Spinner animation (used in CostEstimator loading states) */
+@keyframes pac-spin {
+  to { transform: rotate(360deg); }
 }

@@ -51,6 +51,7 @@ if not SECRET_KEY:
 ALGORITHM      = "HS256"
 TOKEN_EXPIRE_H = 24
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
+FORMULA_ACCESS_CODE = os.getenv("FORMULA_ACCESS_CODE", "")
 
 oauth2 = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -95,10 +96,11 @@ def get_current_user(token: Optional[str] = Depends(oauth2), db: Session = Depen
         user_id = payload.get("sub")
         if user_id is None:
             raise cred_err
-    except JWTError:
+        user_id = int(user_id)
+    except (JWTError, TypeError, ValueError):
         raise cred_err
 
-    user = db.query(User).filter(User.id == int(user_id), User.is_active == True).first()
+    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
     if not user:
         raise cred_err
     return user
@@ -123,6 +125,24 @@ def get_formula_user(
     ):
         return SimpleNamespace(full_name="Local Test User", role="Estimator")
     return get_current_user(token, db)
+
+
+def require_formula_access(
+    token: Optional[str] = Depends(oauth2),
+    db: Session = Depends(get_db),
+):
+    if token:
+        try:
+            payload = decode_token(token)
+            if payload.get("sub") == "formula-access" and payload.get("scope") == "formula:edit":
+                return SimpleNamespace(full_name="Formula Administrator", role="Administrator")
+        except JWTError:
+            pass
+
+    current = get_current_user(token, db)
+    if current.role != "Administrator":
+        raise HTTPException(status_code=403, detail="Formula access code or Administrator role required")
+    return current
 
 
 # ── Initial administrator bootstrap ──────────────────────────
@@ -163,6 +183,10 @@ class LoginResponse(BaseModel):
     full_name:    str
     email:        str
     role:         str
+
+
+class FormulaAccessRequest(BaseModel):
+    code: str
 
 class UserOut(BaseModel):
     id:         int
@@ -227,6 +251,18 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
         email        = user.email,
         role         = user.role,
     )
+
+
+@router.post("/formula-access")
+def unlock_formula_access(body: FormulaAccessRequest):
+    if not FORMULA_ACCESS_CODE:
+        raise HTTPException(status_code=503, detail="Formula access is not configured on the server")
+    if not secrets.compare_digest(body.code, FORMULA_ACCESS_CODE):
+        raise HTTPException(status_code=403, detail="Incorrect secret code")
+    return {
+        "access_token": create_token({"sub": "formula-access", "scope": "formula:edit"}),
+        "token_type": "bearer",
+    }
 
 
 @router.post("/google", response_model=LoginResponse)

@@ -1,0 +1,588 @@
+ORIGINAL EXCEL COSTING WORKBOOK
+FORMULA-ONLY REFERENCE
+Source: COsting  Sheet(1).xlsx
+Rule: This document contains formula logic from the original Excel workbook only.
+No PACFULLY application formulas or sample calculation values are included.
+
+============================================================
+1. DRAWER 50K / DRAWER 50K (2) / DRAWER 50K (3) / OOTY
+============================================================
+
+1.1 Product selection
+Selected Product Type =
+IF(Top/Bottom Selection = TRUE, Top/Bottom Type,
+   IF(Case Type Selection = TRUE, Case Type, "check!"))
+
+1.2 Kappa board
+Material GSM =
+IF(Material Type = "1SW", 750,
+   IF(Material Type = "2SG", 650, "CHECK!"))
+
+Kappa Sheet Cost =
+(Sheet Length x Sheet Width x 0.00064516 x Thickness x 750 / 1000)
+x Landed Cost per KG
+
+Theoretical Kappa Sheets =
+Order Quantity / Number of Ups
+
+Kappa Total Sheets =
+CEILING(Theoretical Kappa Sheets x (1 + Scrap Percentage), 5)
+
+Kappa Total Material Cost =
+Kappa Total Sheets x Kappa Sheet Cost
+
+Kappa Cost per Box =
+Kappa Total Material Cost / Order Quantity
+
+Kappa Material Subtotal =
+SUM(Kappa Cost per Box for all Kappa components)
+
+1.3 Wrapper / paper / insert sheet material
+Wrapper Sheet Cost =
+(Sheet Length x Sheet Width x 0.00064516 x GSM / 1000)
+x Landed Cost per KG
+
+Theoretical Wrapper Sheets =
+Order Quantity / Number of Ups
+
+Wrapper Total Sheets =
+CEILING(Theoretical Wrapper Sheets x (1 + Scrap Percentage)
+        + Make-ready Sheets, 5)
+
+Wrapper Total Material Cost =
+Wrapper Total Sheets x Wrapper Sheet Cost
+
+Wrapper Cost per Box =
+Wrapper Total Material Cost / Order Quantity
+
+If Number of Ups is blank:
+Theoretical Wrapper Sheets = blank
+Wrapper Total Sheets = blank
+Wrapper Total Material Cost = blank
+Wrapper Cost per Box = blank
+
+Wrapper / Insert Material Subtotal =
+SUM(Cost per Box for all wrapper / insert components)
+
+1.4 Printing
+Printing Input Sheets =
+IF(Component Printing Selection = TRUE, Component Final Sheets, blank)
+
+Printing Cost =
+IF(Printing Input Sheets = blank, blank,
+   IF(Printing Input Sheets <= 1000,
+      Printing Base Cost,
+      Printing Base Cost
+      + ((Printing Input Sheets - 1000) x Extra Cost per Sheet)))
+
+Printing Cost per Box =
+Printing Cost / Order Quantity
+
+1.5 Punching
+Punching Input Sheets =
+IF(Component Punching Selection = TRUE, Component Final Sheets, blank)
+
+Punching Production Hours =
+CEILING(Punching Input Sheets / Punching Output per Hour, 0.25)
+
+Punching Total Cost =
+(Punching Production Hours + Punching Changeover Hours)
+x Punching Cost per Hour
+
+Punching Cost per Box =
+Punching Total Cost / Order Quantity
+
+Where the punching input or required setup value is blank, the corresponding
+cost result remains blank.
+
+1.6 Lamination
+Lamination Cost per Sheet =
+((LEFT(Sheet Size, 2) x RIGHT(Sheet Size, 2) / 100)
+ x Cost per 100 Sq.in)
+
+Lamination Input Sheets =
+IF(Component Lamination Selection = TRUE, Component Final Sheets, blank)
+
+Lamination Total Cost =
+Lamination Input Sheets x Lamination Cost per Sheet
+
+Lamination Cost per Box =
+Lamination Total Cost / Order Quantity
+
+1.7 Foiling
+Foil Area with Margins (sq.in) =
+((Foil Length (mm) + 2 x Extra Margin (mm)) / 25.4)
+x ((Foil Width (mm) + 2 x Extra Margin (mm)
+    + 2 x Gap (mm)) / 25.4)
+
+Foil Conversion Cost per Box =
+((Foiling Input Sheets / Impressions per Hour)
+ + Setting Time) x Cost per Hour
+/ Order Quantity
+
+Foil Material Cost per Box =
+Foil Area with Margins / 100 x Foil Material Rate per 100 Sq.in
+
+Total Foiling Cost per Box =
+Foil Conversion Cost per Box + Foil Material Cost per Box
+
+Foil Block Area (sq.in) =
+(Foil Length (mm) / 25.4) x (Foil Width (mm) / 25.4)
+
+Foil Block Cost =
+Foil Area with Margins x 6.4516 x 5.5
+
+1.8 Spot UV
+Spot UV Cost per Sheet =
+(Spot UV Length (mm) / 25.4)
+x (Spot UV Width (mm) / 25.4)
+x Spot UV Rate per 100 Sq.in / 100
+
+Spot UV Total Cost =
+Spot UV Cost per Sheet x Selected Component Sheets
+
+1.9 Box making / conversion
+Average Salary =
+Total Salary / Number of People
+
+Running Cost per Hour =
+((Number of People x Average Salary) / 25 / 8)
++ (KWh x 10)
+
+Conversion Cost per Box =
+Running Cost per Hour / Output per Hour
+
+Changeover Cost =
+Changeover Time x (Running Cost per Hour - (KWh x 10))
+
+Total Conversion Cost =
+(Order Quantity x Conversion Cost per Box) + Changeover Cost
+
+Final Conversion Cost per Box =
+Total Conversion Cost / Order Quantity
+
+1.10 Top and bottom selection
+Selected Top/Bottom Conversion Cost =
+IF(Automatic Option Selected, Automatic Cost per Box x 2,
+   IF(Full Manual Option Selected, Full Manual Cost per Box x 2,
+      IF(Semi Auto Option Selected, Semi Auto Cost per Box x 2,
+         "check")))
+
+1.11 Case / tray / assembly selection
+Selected Conversion Cost =
+Selected Box Conversion Cost
++ Case Making Cost per Box
++ Case/Tray Assembly Cost per Box
+
+1.12 Tooling / total cost
+Tooling Cost =
+SUM(Applicable Tooling Cost Components)
+
+Product Conversion / Cost Subtotal =
+SUM(Applicable Material, Printing, Lamination, Punching,
+    Foiling, Spot UV, Packaging, Miscellaneous and Conversion Costs)
+
+Product Markup Price =
+Product Cost x (1 + Markup Percentage)
+
+Product Margin Price =
+Product Cost / (1 - Margin Percentage)
+
+============================================================
+2. TRAY ONLY
+============================================================
+
+Use the same original Excel calculation structures shown for:
+- Kappa board material
+- Wrapper material
+- Printing
+- Punching
+- Lamination
+- Foiling
+- Spot UV
+- Box making / conversion
+- Tooling
+
+Tray Only additionally includes its own selected component rows and tooling
+references. The formulas are applied only to the components and processes
+selected in that worksheet.
+
+============================================================
+3. NEXUS PAPER BAG
+============================================================
+
+Total Base Sheets =
+Order Quantity x 2
+
+Total Sheets Including Wastage and Make-ready =
+Total Base Sheets x 1.1 + 150
+
+Printing Cost per Box =
+Printing Total Cost / Order Quantity
+
+Material Sheet Cost =
+(20 x 28 x 0.00064516 x GSM / 1000) x Material Rate per KG
+
+Total Material Cost =
+Material Sheet Cost x Total Sheets
+
+Material Cost per Box =
+Total Material Cost / Order Quantity
+
+Punching Total Cost =
+6 x Order Quantity
+
+Punching Cost per Box =
+Punching Total Cost / Order Quantity
+
+Total Product Cost =
+Printing Cost + Material Cost + Pasting Cost
++ Rope Cost + Punching Cost
+
+Selling Price using 30% divisor =
+Total Product Cost / 0.70
+
+Additional Cost Total =
+Total Product Cost + Punching Cost per Box
+
+Additional Selling Price using 30% divisor =
+Additional Cost Total / 0.70
+
+============================================================
+4. OOTY
+============================================================
+
+OOTY uses the original Drawer / Box costing formula structure:
+- Kappa board
+- Wrapper material
+- Printing
+- Punching
+- Lamination
+- Foiling
+- Spot UV
+- Box making / conversion
+- Tooling
+- Markup and margin
+
+Use the formulas in Section 1 with the OOTY worksheet's own component inputs,
+selection flags, rates, quantities and product-specific formula references.
+
+============================================================
+5. TOC 1 / TOC 2 / TOC 3
+============================================================
+
+5.1 Sheet dimensions
+Sheet Length =
+LEFT(Sheet Size Text, 2)
+
+Sheet Width =
+RIGHT(Sheet Size Text, 2)
+
+5.2 Material
+Material Weight per Sheet =
+Sheet Length x Sheet Width x 0.00064516 x 350 / 1000
+
+Material Sheet Cost =
+Material Weight per Sheet x Material Rate per KG
+
+Theoretical Sheets =
+Order Quantity / Number of Ups
+
+Total Sheets =
+Theoretical Sheets x (1 + Wastage Percentage) + 100
+
+Total Material Cost =
+Total Sheets x Material Sheet Cost
+
+Material Cost per Box =
+Total Material Cost / Order Quantity
+
+5.3 Printing
+Printing Total Cost =
+IF(Order Quantity <= 1000,
+   First 1000 Sheets Cost,
+   First 1000 Sheets Cost
+   + ((Order Quantity - 1000) x Additional Cost per Sheet))
+
+Printing Cost per Box =
+Printing Total Cost / Order Quantity
+
+5.4 Front lamination
+Front Lamination Cost per Box =
+((Sheet Length x Sheet Width / 100) x Front Lamination Rate)
+x Total Sheets / Order Quantity
+
+5.5 Back lamination
+Back Lamination Cost per Box =
+((Sheet Length x Sheet Width / 100) x Back Lamination Rate)
+x Total Sheets / Order Quantity
+
+5.6 Foiling
+Foil Setup / Block Cost =
+(Foiling Area / 100 x 1.25) x 3
+
+Foiling Cost per Box =
+((Total Sheets / 300) x 750 / Order Quantity)
++ Foil Setup / Block Cost
+
+5.7 Punching
+Punching Cost per Box =
+(Total Sheets / 600) x 400 / Order Quantity
+
+5.8 Miscellaneous / packing
+Miscellaneous Cost per Box =
+Configured Miscellaneous / Packing Cost per Box
+
+5.9 Cost price
+Cost Price =
+Material Cost per Box
++ Printing Cost per Box
++ Front Lamination Cost per Box
++ Back Lamination Cost per Box
++ Foiling Cost per Box
++ Punching Cost per Box
++ Miscellaneous Cost per Box
+
+5.10 Markup and margin
+Selling Price with Markup =
+Cost Price x (1 + Markup Percentage)
+
+Selling Price with Margin =
+Cost Price / (1 - Margin Percentage)
+
+============================================================
+6. TOC 4
+============================================================
+
+6.1 Material
+Material Weight per Sheet =
+Sheet Length x Sheet Width x 0.00064516 x GSM / 1000
+
+Material Sheet Cost =
+Material Weight per Sheet x Material Rate per KG
+
+Theoretical Sheets =
+Order Quantity / Number of Ups
+
+Total Sheets =
+Theoretical Sheets x (1 + Wastage Percentage) + 100
+
+Total Material Cost =
+Total Sheets x Material Sheet Cost
+
+Material Cost per Box =
+Total Material Cost / Order Quantity
+
+6.2 Printing
+Printing Total Cost =
+IF(Order Quantity <= 1000,
+   First 1000 Sheets Cost,
+   First 1000 Sheets Cost
+   + ((Order Quantity - 1000) x Additional Cost per Sheet))
+
+Printing Cost per Box =
+Printing Total Cost / Order Quantity
+
+6.3 Front and back lamination
+Front Lamination Cost per Box =
+((Sheet Length x Sheet Width / 100) x Front Lamination Rate)
+x Total Sheets / Order Quantity
+
+Back Lamination Cost per Box =
+((Sheet Length x Sheet Width / 100) x Back Lamination Rate)
+x Total Sheets / Order Quantity
+
+6.4 Foiling
+Foil Setup / Block Cost =
+(Foiling Area / 100 x 1.25) x 3
+
+Foiling Cost per Box =
+((Total Sheets / 300) x 750 / Order Quantity)
++ Foil Setup / Block Cost
+
+6.5 Punching
+Punching Cost per Box =
+(Total Sheets / 600) x 400 / Order Quantity
+
+6.6 Miscellaneous / packing
+Miscellaneous Cost per Box =
+Configured Miscellaneous / Packing Cost per Box
+
+6.7 Cost price
+Cost Price =
+Material Cost per Box + Printing Cost per Box
++ Front Lamination Cost per Box + Back Lamination Cost per Box
++ Foiling Cost per Box + Punching Cost per Box
++ Miscellaneous Cost per Box
+
+6.8 Markup and margin
+Selling Price with Markup =
+Cost Price x (1 + Markup Percentage)
+
+Selling Price with Margin =
+Cost Price / (1 - Margin Percentage)
+
+============================================================
+7. TOC 5 / TOC 6
+============================================================
+
+7.1 Material
+Material Weight per Sheet =
+Sheet Length x Sheet Width x 0.00064516 x GSM / 1000
+
+Material Sheet Cost =
+Material Weight per Sheet x Material Rate per KG
+
+Theoretical Sheets =
+Order Quantity / Number of Ups
+
+Total Sheets =
+Theoretical Sheets x (1 + Wastage Percentage) + 100
+
+Total Material Cost =
+Total Sheets x Material Sheet Cost
+
+Material Cost per Box =
+Total Material Cost / Order Quantity
+
+7.2 Printing
+Printing Total Cost =
+IF(Order Quantity <= 1000,
+   First 1000 Sheets Cost,
+   First 1000 Sheets Cost
+   + ((Order Quantity - 1000) x Additional Cost per Sheet))
+
+Printing Cost per Box =
+Printing Total Cost / Order Quantity
+
+7.3 Front and back lamination
+Front Lamination Cost per Box =
+((Sheet Length x Sheet Width / 100) x Front Lamination Rate)
+x Total Sheets / Order Quantity
+
+Back Lamination Cost per Box =
+((Sheet Length x Sheet Width / 100) x Back Lamination Rate)
+x Total Sheets / Order Quantity
+
+7.4 Embossing
+Embossing Setup / Block Cost =
+(Embossing Area / 100 x 1.25) x 3
+
+Embossing Cost per Box =
+((Total Sheets / 300) x 750 / Order Quantity)
++ Embossing Setup / Block Cost
+
+7.5 Punching
+Punching Cost per Box =
+(Total Sheets / 600) x 400 / Order Quantity
+
+7.6 Miscellaneous / packing
+Miscellaneous Cost per Box =
+Configured Miscellaneous / Packing Cost per Box
+
+7.7 Side pasting
+Side Pasting Cost per Box =
+Configured Side Pasting Cost per Box
+
+7.8 Cost price
+Cost Price =
+Material Cost per Box + Printing Cost per Box
++ Front Lamination Cost per Box + Back Lamination Cost per Box
++ Embossing Cost per Box + Punching Cost per Box
++ Miscellaneous Cost per Box + Side Pasting Cost per Box
+
+7.9 Markup and margin
+Selling Price with Markup =
+Cost Price x (1 + Markup Percentage)
+
+Selling Price with Margin =
+Cost Price / (1 - Margin Percentage)
+
+============================================================
+8. TOC 7 / TOC 8
+============================================================
+
+8.1 Material
+Material Weight per Sheet =
+Sheet Length x Sheet Width x 0.00064516 x GSM / 1000
+
+Material Sheet Cost =
+Material Weight per Sheet x Material Rate per KG
+
+Theoretical Sheets =
+Order Quantity / Number of Ups
+
+Total Sheets =
+Theoretical Sheets x (1 + Wastage Percentage) + 100
+
+Total Material Cost =
+Total Sheets x Material Sheet Cost
+
+Material Cost per Box =
+Total Material Cost / Order Quantity
+
+8.2 Printing
+Printing Total Cost =
+IF(Order Quantity <= 1000,
+   First 1000 Sheets Cost,
+   First 1000 Sheets Cost
+   + ((Order Quantity - 1000) x Additional Cost per Sheet))
+
+Printing Cost per Box =
+Printing Total Cost / Order Quantity
+
+8.3 Front and back lamination
+Front Lamination Cost per Box =
+((Sheet Length x Sheet Width / 100) x Front Lamination Rate)
+x Total Sheets / Order Quantity
+
+Back Lamination Cost per Box =
+((Sheet Length x Sheet Width / 100) x Back Lamination Rate)
+x Total Sheets / Order Quantity
+
+8.4 Foiling
+Foil Setup / Block Cost =
+(Foiling Area / 100 x 1.25) x 3
+
+Foiling Cost per Box =
+((Total Sheets / 300) x 750 / Order Quantity)
++ Foil Setup / Block Cost
+
+8.5 Punching
+Punching Cost per Box =
+(Total Sheets / 600) x 400 / Order Quantity
+
+8.6 Miscellaneous / packing
+Miscellaneous Cost per Box =
+Configured Miscellaneous / Packing Cost per Box
+
+8.7 Cost price
+Cost Price =
+Material Cost per Box + Printing Cost per Box
++ Front Lamination Cost per Box + Back Lamination Cost per Box
++ Foiling Cost per Box + Punching Cost per Box
++ Miscellaneous Cost per Box
+
+8.8 Markup and margin
+Selling Price with Markup =
+Cost Price x (1 + Markup Percentage)
+
+Selling Price with Margin =
+Cost Price / (1 - Margin Percentage)
+
+============================================================
+9. SOURCE WORKBOOK NOTES
+============================================================
+
+- DRAWER 50K, DRAWER 50K (2), DRAWER 50K (3), TRAY ONLY and OOTY are
+  separate worksheets. Their inputs and some formulas differ.
+- TOC 1, TOC 2 and TOC 3 share a formula pattern but remain separate sheets.
+- TOC 4 has its own material and costing formula pattern.
+- TOC 5 and TOC 6 include side pasting and embossing.
+- TOC 7 and TOC 8 use their own sheet-specific inputs and formula pattern.
+- Nexus Paper Bag has a separate calculation structure.
+- Sheet1 and Sheet2 contain no Excel formulas.
+- Formula descriptions above omit example cell values. They describe the
+  calculation relationships represented by the source workbook.
+- Where the source workbook uses a sheet-specific formula, retain that
+  worksheet's formula rather than assuming all products are identical.

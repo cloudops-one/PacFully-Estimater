@@ -14,7 +14,9 @@ import {
 import { Stepper, RateConfigRow, CalcTracePanel, money } from '../components/CostCard';
 import ComponentProcessMatrix, { componentsForModule } from '../components/ComponentProcessMatrix.jsx';
 import ComponentProcessInputs from '../components/ComponentProcessInputs.jsx';
-import { listCustomers, createCustomer, getMasterConfig, getNextQuotationNumber, previewQuotationPdf, saveEstimate, finalizeEstimate, createQuotation, extractLayout } from '../services/api';
+import { applyChatUpdates } from '../components/EstimatorChat.jsx';
+import { useRegisterEstimatorAssistant } from '../context/EstimatorAssistantContext.jsx';
+import { listCustomers, createCustomer, getMasterConfig, getNextQuotationNumber, previewQuotationPdf, saveEstimate, finalizeEstimate, createQuotation, extractLayout, calculateEstimate } from '../services/api';
 
 // ── Constants ─────────────────────────────────────────────
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
@@ -47,8 +49,8 @@ const INITIAL_FORM = {
   print_method: '', print_colour_configuration: '', print_sheet_size: '', print_master_rate: null, print_additional_rate: null, print_override_rate: null,
   lamination_type: '', lamination_finish: '', lamination_method_finish_rates: {}, lamination_sheet_length_in: '', lamination_sheet_width_in: '',
   lam_master_rate: null, lam_override_rate: null,
-  glue_lines: [], glue_rate_per_kg: '',
-  punching_material: '', punching_machine_rate_per_hour: '', punching_speed: '', punching_setup_hours: '',
+  glue_lines: [], glue_rate_per_kg: '', glue_override_rate: null,
+  punching_material: '', punching_machine_rate_per_hour: '', punching_override_rate: null, punching_speed: '', punching_setup_hours: '',
   embellishment_area_sq_in: '', embellishment_rate_per_sq_in: '', embellishment_setup: '', embellishment_minimum: '', embellishment_type: '',
   foiling_rate_per_100_sq_in: '', spot_uv_rate_per_100_sq_in: '', drip_off_rate_per_100_sq_in: '',
   embossing_cost_per_box: '', debossing_cost_per_box: '',
@@ -123,12 +125,37 @@ function applyConfirmedDuplexSheetSize(component) {
   };
 }
 
-function applyMasterRatesToForm(form, rates) {
+const PRESERVED_MASTER_INPUTS = {
+  kappa_wastage_percent: 'kappa_wastage_percent',
+  wrapper_wastage_percent: 'wrapper_wastage_percent',
+  wrapper_make_ready_sheets: 'wrapper_make_ready_sheets',
+  conversion_semi_boxes_per_hour: 'conversion_semi_boxes_per_hour',
+  conversion_semi_workers: 'conversion_semi_workers',
+  conversion_monthly_salary: 'conversion_monthly_salary',
+  conversion_working_days: 'conversion_working_days',
+  conversion_hours_per_day: 'conversion_hours_per_day',
+  conversion_side_pasting_rate_per_box: 'conversion_side_pasting_rate_per_box',
+  conversion_automatic_boxes_per_hour: 'conversion_automatic_boxes_per_hour',
+  conversion_automatic_machine_rate: 'conversion_automatic_machine_rate',
+  conversion_automatic_setup_rate: 'conversion_automatic_setup_rate',
+  conversion_automatic_setup_hours: 'conversion_automatic_setup_hours',
+  conversion_contract_rate_per_box: 'conversion_contract_rate_per_box',
+  embellishment_rate_per_sq_in: 'embellishment_rate_per_sq_in',
+  embellishment_setup: 'embellishment_setup',
+  embellishment_minimum: 'embellishment_minimum',
+};
+
+function sameRateValue(value, masterValue) {
+  if (value == null || value === '') return value === masterValue;
+  return Number.isFinite(Number(value)) && Number(value) === Number(masterValue);
+}
+
+function applyMasterRatesToForm(form, rates, previousRates) {
   const [printFirstKey, printAdditionalKey] = PRINT_RATE_KEYS[form.print_sheet_size] || [];
   const materialRateKey = baseMaterialRateKey(form.kappa_material);
   const punchingSpeedKey = PUNCH_SPEED_KEYS[form.punching_material];
   const laminationType = form.lamination_type || 'thermal';
-  return {
+  const next = {
     ...form,
     kappa_wastage_percent: rates.kappa_wastage_percent ?? '',
     wrapper_wastage_percent: rates.wrapper_wastage_percent ?? '',
@@ -149,7 +176,13 @@ function applyMasterRatesToForm(form, rates) {
         return [key, rates[`lamination_rate_${key}`] ?? null];
       })),
     ),
-    glue_lines: form.glue_lines.map(line => ({ ...line, rate_per_kg: rates.glue_rate_per_kg ?? '' })),
+    glue_lines: form.glue_lines.map(line => {
+      const masterRate = rates.glue_rate_per_kg ?? '';
+      const hasRate = line.rate_per_kg != null && line.rate_per_kg !== '';
+      const previousMasterRate = form.glue_rate_per_kg ?? masterRate;
+      const isOverride = line.rate_is_override ?? (hasRate && Number(line.rate_per_kg) !== Number(previousMasterRate));
+      return { ...line, rate_per_kg: isOverride ? line.rate_per_kg : masterRate, rate_is_override: isOverride };
+    }),
     glue_rate_per_kg: rates.glue_rate_per_kg ?? '',
     punching_machine_rate_per_hour: rates.punching_machine_rate_per_hour ?? '',
     punching_speed: punchingSpeedKey ? rates[punchingSpeedKey] ?? '' : form.punching_speed,
@@ -182,6 +215,12 @@ function applyMasterRatesToForm(form, rates) {
     embellishment_setup: rates.embellishment_setup ?? '',
     embellishment_minimum: rates.embellishment_minimum ?? '',
   };
+  if (previousRates) {
+    for (const [field, masterKey] of Object.entries(PRESERVED_MASTER_INPUTS)) {
+      if (!sameRateValue(form[field], previousRates[masterKey])) next[field] = form[field];
+    }
+  }
+  return next;
 }
 
 function calculationPayload(form) {
@@ -198,7 +237,8 @@ function calculationPayload(form) {
     'print_additional_rate', 'print_override_rate', 'lamination_sheet_length_in',
     'lamination_sheet_width_in', 'lam_master_rate', 'lam_override_rate',
     'punching_machine_rate_per_hour', 'punching_speed', 'punching_setup_hours',
-    'glue_area_sq_in', 'glue_gsm', 'glue_rate_per_kg', 'embellishment_area_sq_in',
+    'glue_area_sq_in', 'glue_gsm', 'glue_rate_per_kg', 'glue_override_rate',
+    'punching_override_rate', 'embellishment_area_sq_in',
     'foiling_rate_per_100_sq_in', 'spot_uv_rate_per_100_sq_in', 'drip_off_rate_per_100_sq_in',
     'embossing_cost_per_box', 'debossing_cost_per_box', 'accessory_quantity_per_box',
     'accessory_unit_cost', 'conversion_semi_boxes_per_hour', 'conversion_semi_workers',
@@ -228,6 +268,20 @@ function calculationPayload(form) {
         .map(([itemKey, value]) => [itemKey, normalize(itemKey, value)])
         .filter(([, value]) => value !== undefined),
     ));
+    if (key === 'glue_lines') {
+      payload[key] = payload[key].map((line, index) => {
+        if (line.rate_per_kg !== undefined) return line;
+        const inheritedRate = normalize(
+          'glue_rate_per_kg',
+          form.glue_override_rate ?? form.glue_rate_per_kg ?? form.glue_lines[index].rate_per_kg,
+        );
+        return {
+          ...line,
+          ...(inheritedRate === undefined ? {} : { rate_per_kg: inheritedRate }),
+          rate_is_override: false,
+        };
+      });
+    }
   }
   if (Array.isArray(payload.components)) {
     payload.components = payload.components.map(component => {
@@ -248,6 +302,80 @@ function calculationPayload(form) {
     });
   }
   return payload;
+}
+
+function formFromLayoutExtraction(form, extraction, masterRates) {
+  const documentFields = extraction?.document_fields || {};
+  const quantity = documentFields.quantity?.normalized_value;
+  const components = (extraction?.components || []).map(applyConfirmedDuplexSheetSize);
+  const baseMaterial = components.find(component =>
+    component.processes?.['Base Material'] === true && component.process_inputs?.Kappa,
+  );
+  const baseMaterialName = baseMaterial?.material?.toUpperCase() || '';
+  const kappaMaterial = baseMaterialName.includes('KAPPA') ? 'Kappa Board'
+    : baseMaterialName.includes('FBB') ? 'FBB'
+      : baseMaterialName.includes('DUPLEX') ? 'Duplex Board' : '';
+  const materialRate = masterRates?.[baseMaterialRateKey(baseMaterialName || kappaMaterial)] ?? '';
+  const kappaInputs = baseMaterial?.process_inputs?.Kappa || {};
+  const wrapper = components.find(component => component.processes?.Wrapper === true);
+  const wrapperInputs = wrapper?.process_inputs?.Wrapper || {};
+  const lamination = components.find(component =>
+    component.processes?.Lamination === true && component.extracted_fields?.lamination_finish?.normalized_value,
+  );
+  const punching = components.find(component => component.processes?.Punching === true);
+  const punchingMaterialName = punching?.material?.toUpperCase() || '';
+  const punchingMaterial = punchingMaterialName.includes('KAPPA') ? 'Kappa'
+    : punchingMaterialName.includes('ART PAPER') ? 'Wrapper'
+      : punchingMaterialName.includes('DUPLEX') ? 'Duplex'
+        : punchingMaterialName.includes('FBB') ? 'FBB' : '';
+  const wrapperLengthIn = Number.isFinite(wrapperInputs.wrapper_sheet_length_mm)
+    ? mmToInches(wrapperInputs.wrapper_sheet_length_mm) : '';
+  const wrapperWidthIn = Number.isFinite(wrapperInputs.wrapper_sheet_width_mm)
+    ? mmToInches(wrapperInputs.wrapper_sheet_width_mm) : '';
+  const wrapperSheetSize = [wrapperInputs.wrapper_sheet_length_mm, wrapperInputs.wrapper_sheet_width_mm]
+    .every(Number.isFinite)
+    ? [wrapperInputs.wrapper_sheet_length_mm, wrapperInputs.wrapper_sheet_width_mm]
+      .map(value => Math.round(mmToInches(value)))
+      .sort((first, second) => first - second)
+      .join('x')
+    : null;
+
+  return {
+    ...form,
+    ...(components.length ? { components } : {}),
+    quantity: Number.isInteger(quantity) && quantity > 0 ? quantity : form.quantity,
+    kappa_material: kappaMaterial || form.kappa_material,
+    kappa_master_rate: materialRate === '' ? null : materialRate,
+    kappa_rate_per_kg: materialRate || form.kappa_rate_per_kg,
+    kappa_gsm_at_1mm: Number.isFinite(kappaInputs.kappa_gsm_at_1mm) ? kappaInputs.kappa_gsm_at_1mm : form.kappa_gsm_at_1mm,
+    kappa_thickness_mm: Number.isFinite(kappaInputs.kappa_thickness_mm) ? kappaInputs.kappa_thickness_mm : form.kappa_thickness_mm,
+    kappa_sheet_length_mm: Number.isFinite(kappaInputs.kappa_sheet_length_mm) ? kappaInputs.kappa_sheet_length_mm : form.kappa_sheet_length_mm,
+    kappa_sheet_width_mm: Number.isFinite(kappaInputs.kappa_sheet_width_mm) ? kappaInputs.kappa_sheet_width_mm : form.kappa_sheet_width_mm,
+    kappa_ups: Number.isFinite(kappaInputs.kappa_ups) ? kappaInputs.kappa_ups : form.kappa_ups,
+    wrapper_gsm: Number.isFinite(wrapperInputs.wrapper_gsm) ? wrapperInputs.wrapper_gsm : form.wrapper_gsm,
+    wrapper_ups: Number.isFinite(wrapperInputs.wrapper_ups) ? wrapperInputs.wrapper_ups : form.wrapper_ups,
+    wrapper_sheet_length_mm: Number.isFinite(wrapperInputs.wrapper_sheet_length_mm) ? wrapperInputs.wrapper_sheet_length_mm : form.wrapper_sheet_length_mm,
+    wrapper_sheet_width_mm: Number.isFinite(wrapperInputs.wrapper_sheet_width_mm) ? wrapperInputs.wrapper_sheet_width_mm : form.wrapper_sheet_width_mm,
+    print_sheet_size: wrapperSheetSize && PRINT_RATE_KEYS[wrapperSheetSize] ? wrapperSheetSize : form.print_sheet_size,
+    print_master_rate: wrapperSheetSize && PRINT_RATE_KEYS[wrapperSheetSize]
+      ? masterRates?.[PRINT_RATE_KEYS[wrapperSheetSize][0]] ?? form.print_master_rate : form.print_master_rate,
+    print_additional_rate: wrapperSheetSize && PRINT_RATE_KEYS[wrapperSheetSize]
+      ? masterRates?.[PRINT_RATE_KEYS[wrapperSheetSize][1]] ?? form.print_additional_rate : form.print_additional_rate,
+    lamination_type: form.lamination_type || 'thermal',
+    lamination_finish: lamination?.extracted_fields?.lamination_finish?.normalized_value || form.lamination_finish,
+    lamination_sheet_length_in: wrapperLengthIn || form.lamination_sheet_length_in,
+    lamination_sheet_width_in: wrapperWidthIn || form.lamination_sheet_width_in,
+    punching_material: punchingMaterial || form.punching_material,
+    punching_speed: PUNCH_SPEED_KEYS[punchingMaterial] ? masterRates?.[PUNCH_SPEED_KEYS[punchingMaterial]] ?? form.punching_speed : form.punching_speed,
+    punching_setup_hours: masterRates?.punching_setup_hours ?? form.punching_setup_hours,
+    layout_extraction: extraction ? {
+      document_fields: documentFields,
+      layout_dimensions: extraction.layout_dimensions || [],
+      pages: extraction.pages || [],
+      source: extraction.source,
+      vision_used: Boolean(extraction.vision_used),
+    } : form.layout_extraction,
+  };
 }
 
 function formatCalculationError(detail, fallback) {
@@ -316,11 +444,12 @@ function moduleInputs(module, form, wrapperFinalSheets) {
         lam_override_rate: form.lam_override_rate,
       };
     case 'Glue':
-      return { quantity, glue_lines: form.glue_lines, glue_rate_per_kg: form.glue_rate_per_kg };
+      return { quantity, glue_lines: form.glue_lines, glue_rate_per_kg: form.glue_rate_per_kg, glue_override_rate: form.glue_override_rate };
     case 'Punching':
       return {
         quantity, punching_material: form.punching_material,
         punching_machine_rate_per_hour: form.punching_machine_rate_per_hour,
+        punching_override_rate: form.punching_override_rate,
         punching_speed: form.punching_speed,
         punching_setup_hours: form.punching_setup_hours,
         ...(form.punching_material === 'Wrapper' ? { wrapper_final_sheets: wrapperFinalSheets } : {}),
@@ -1073,17 +1202,102 @@ function StepCostingModules({ form, setForm, masterRates, result, moduleResults,
 
   return (
     <div>
-      {/* Top calculate bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--muted)' }}>
-          <span>Order Qty: <strong style={{ color: 'var(--ink-2)', fontFamily: 'Manrope', fontSize: 22, fontWeight: 800, lineHeight: 1 }}>{Number(form.quantity || 0).toLocaleString()}</strong></span>
-          {result && <span>Cost/Box: <strong style={{ color: 'var(--orange)' }}>₹ {result.cost_per_box?.toFixed(2)}</strong></span>}
-          {!['Conversion', 'One Time Cost'].includes(activeTab) && line?.unit_cost != null && (
-            <span>
-              {line.unit_label === 'sheet' ? 'Per Sheet' : 'Per Box'}: <strong style={{ color: 'var(--amazonite)' }}>
-                {money(line.unit_cost)} / {line.unit_label}
-              </strong>
+      {/* ── Top bar: Order Qty (editable) + live cost results ── */}
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        marginBottom: 16,
+        background: 'var(--panel)',
+        border: '1px solid var(--line)',
+        borderRadius: 'var(--radius-sm)',
+        padding: '10px 16px',
+        gap: 16,
+      }}>
+        {/* Left: editable Order Qty + cost results */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
+          {/* Order Qty — inline editable */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 500, whiteSpace: 'nowrap' }}>
+              Order Qty:
             </span>
+            <input
+              type="number"
+              min="1"
+              value={form.quantity}
+              onChange={e => {
+                const val = e.target.value;
+                update('quantity', val === '' ? '' : Number(val));
+              }}
+              onBlur={() => {
+                // Auto-recalculate when qty changes if we already have a result
+                if (result && form.quantity && Number(form.quantity) > 0) {
+                  onCalculate();
+                }
+              }}
+              style={{
+                fontFamily: 'Manrope',
+                fontSize: 22,
+                fontWeight: 800,
+                color: 'var(--ink)',
+                border: '1.5px solid transparent',
+                borderRadius: 6,
+                background: 'transparent',
+                outline: 'none',
+                width: `${Math.max(String(form.quantity || '').length, 3) + 2}ch`,
+                minWidth: 60,
+                maxWidth: 140,
+                padding: '2px 4px',
+                lineHeight: 1,
+                transition: 'border-color 0.15s, background 0.15s',
+                cursor: 'text',
+              }}
+              onFocus={e => {
+                e.target.style.borderColor = 'var(--orange)';
+                e.target.style.background = 'var(--orange-light)';
+              }}
+              onBlurCapture={e => {
+                e.target.style.borderColor = 'transparent';
+                e.target.style.background = 'transparent';
+              }}
+              title="Click to edit order quantity — press Enter or click away to recalculate"
+            />
+            <span
+              title="Click the quantity number to edit it"
+              style={{
+                fontSize: 10, color: 'var(--muted-3)',
+                cursor: 'default', userSelect: 'none',
+              }}
+            >
+              <Edit3 size={11} style={{ color: 'var(--muted-3)' }} />
+            </span>
+          </div>
+
+          {/* Cost/Box result */}
+          {result && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                Cost/Box:
+              </span>
+              <span style={{
+                fontFamily: 'Manrope', fontSize: 16, fontWeight: 800, color: 'var(--orange)',
+              }}>
+                ₹ {result.cost_per_box?.toFixed(2)}
+              </span>
+            </div>
+          )}
+
+          {/* Per Box / Per Sheet for active module */}
+          {!['Conversion', 'One Time Cost'].includes(activeTab) && line?.unit_cost != null && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                {line.unit_label === 'sheet' ? 'Per Sheet' : 'Per Box'}:
+              </span>
+              <span style={{
+                fontFamily: 'Manrope', fontSize: 16, fontWeight: 800,
+                color: 'var(--ink-2)',
+              }}>
+                {money(line.unit_cost)} / {line.unit_label}
+              </span>
+            </div>
           )}
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
@@ -1421,14 +1635,28 @@ function LaminationModule({ form, update, masterRates, line }) {
 // ── Glue ───────────────────────────────────────────────────
 function GlueModule({ form, update, masterRates, line }) {
   const updateLine = (i, key, val) => {
-    const next = form.glue_lines.map((l, idx) => idx === i ? { ...l, [key]: val } : l);
+    const next = form.glue_lines.map((l, idx) => idx === i
+      ? { ...l, [key]: val, ...(key === 'rate_per_kg' ? { rate_is_override: val !== '' } : {}) }
+      : l);
     update('glue_lines', next);
   };
+  const masterRate = masterRates?.glue_rate_per_kg ?? form.glue_rate_per_kg;
   return (
     <div className="panel">
       <div className="panel-header">
         <div className="panel-title">Glue Costing Details</div>
         <div className="panel-sub">Weight = Area × 0.00064516 × GSM / 1000; Cost = Weight × Rate/KG</div>
+      </div>
+      <div style={{ marginBottom: 12 }}>
+        <div className="form-label" style={{ marginBottom: 8 }}>Rate Configuration (₹/kg)</div>
+        <RateConfigRow
+          masterRate={masterRate}
+          overrideRate={form.glue_override_rate}
+          effectiveRate={form.glue_override_rate ?? masterRate}
+          onOverrideChange={value => update('glue_override_rate', value)}
+          onReset={() => update('glue_override_rate', null)}
+          label="Rate (₹/kg)"
+        />
       </div>
       <div style={{ marginBottom: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: 10, marginBottom: 8 }}>
@@ -1442,10 +1670,15 @@ function GlueModule({ form, update, masterRates, line }) {
             <input className="form-input" type="text" value={gl.name} onChange={e => updateLine(i, 'name', e.target.value)} />
             <input className="form-input" type="number" value={gl.area_sq_in} onChange={e => updateLine(i, 'area_sq_in', e.target.value === '' ? '' : Number(e.target.value))} />
             <input className="form-input" type="number" value={gl.gsm} onChange={e => updateLine(i, 'gsm', e.target.value === '' ? '' : Number(e.target.value))} />
-            <input className="form-input" type="number" value={gl.rate_per_kg} onChange={e => updateLine(i, 'rate_per_kg', e.target.value === '' ? '' : Number(e.target.value))} />
+            <input
+              className="form-input"
+              type="number"
+              value={gl.rate_is_override ? gl.rate_per_kg : form.glue_override_rate ?? gl.rate_per_kg}
+              onChange={e => updateLine(i, 'rate_per_kg', e.target.value === '' ? '' : Number(e.target.value))}
+            />
           </div>
         ))}
-        <button className="btn btn-secondary btn-sm" onClick={() => update('glue_lines', [...form.glue_lines, { name: '', area_sq_in: '', gsm: '', rate_per_kg: masterRates?.glue_rate_per_kg ?? '' }])}>
+        <button className="btn btn-secondary btn-sm" onClick={() => update('glue_lines', [...form.glue_lines, { name: '', area_sq_in: '', gsm: '', rate_per_kg: masterRate ?? '', rate_is_override: false }])}>
           <Plus size={13} /> Add Component
         </button>
       </div>
@@ -1459,6 +1692,7 @@ function GlueModule({ form, update, masterRates, line }) {
 
 // ── Punching ───────────────────────────────────────────────
 function PunchingModule({ form, update, masterRates, line }) {
+  const masterRate = masterRates?.punching_machine_rate_per_hour ?? form.punching_machine_rate_per_hour;
   return (
     <div className="panel">
       <div className="panel-header">
@@ -1470,7 +1704,17 @@ function PunchingModule({ form, update, masterRates, line }) {
           update('punching_material', value);
           update('punching_speed', masterRates?.[PUNCH_SPEED_KEYS[value]] ?? '');
         }} />
-        <Field label="Machine Rate (₹/hr)" value={form.punching_machine_rate_per_hour} onChange={v => update('punching_machine_rate_per_hour', v)} />
+      </div>
+      <div style={{ marginBottom: 16 }}>
+        <div className="form-label" style={{ marginBottom: 8 }}>Rate Configuration (₹/hr)</div>
+        <RateConfigRow
+          masterRate={masterRate}
+          overrideRate={form.punching_override_rate}
+          effectiveRate={form.punching_override_rate ?? masterRate}
+          onOverrideChange={value => update('punching_override_rate', value)}
+          onReset={() => update('punching_override_rate', null)}
+          label="Machine rate (₹/hr)"
+        />
       </div>
       <div className="grid-col-6-4" style={{ gap: 16 }}>
         {line ? <CalcTracePanel rows={line.trace.map(t => ({ label: t.label, value: t.value }))} formula={line.formula} /> : <div />}
@@ -1608,6 +1852,19 @@ function ConversionModule({ form, update, line }) {
 // ── Step 4: Summary & Margin ───────────────────────────────
 function StepSummary({ form, setForm, result, onCalculate, onComponentsChange, onNext, onBack }) {
   const [margin, setMargin] = useState(form.margin_percent);
+  const [autoCalcDone, setAutoCalcDone] = useState(false);
+  const [autoCalcRunning, setAutoCalcRunning] = useState(false);
+
+  // ── Auto-calculate when arriving at Summary with no result ──
+  useEffect(() => {
+    if (!result && !autoCalcDone && !autoCalcRunning) {
+      setAutoCalcRunning(true);
+      Promise.resolve(onCalculate()).finally(() => {
+        setAutoCalcDone(true);
+        setAutoCalcRunning(false);
+      });
+    }
+  }, []); // run once on mount
 
   const PIE_COLORS = ['#FF5A3A', '#FF7A5C', '#FFB09C', '#FFC352', '#86B9EE', '#A78BFA', '#48BB78', '#F6AD55', '#DCE1E5', '#CBD5E0'];
 
@@ -1628,11 +1885,46 @@ function StepSummary({ form, setForm, result, onCalculate, onComponentsChange, o
           <span>CONFIGURATION REQUIRED: {result.configuration_required.join(', ')}. These rows are excluded from manufacturing cost until their rates or business rules are configured.</span>
         </div>
       )}
-      {!result && (
-        <div className="info-banner" style={{ marginBottom: 16 }}>
-          <Info size={15} />
-          <span>Click <strong>Calculate All Modules</strong> in the previous step to generate costing data, then come back to see the summary.</span>
-          <button className="btn btn-primary btn-sm" onClick={onCalculate} style={{ marginLeft: 'auto' }}>Calculate Now</button>
+      {/* ── Auto-calculate loading state ── */}
+      {(!result && autoCalcRunning) && (
+        <div className="info-banner" style={{ marginBottom: 16, background: '#EAF3FF', borderColor: '#BFDBFE' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{
+              width: 16, height: 16,
+              border: '2px solid rgba(37,99,235,0.3)',
+              borderTopColor: '#2563EB',
+              borderRadius: '50%',
+              display: 'inline-block',
+              animation: 'pac-spin 0.7s linear infinite',
+              flexShrink: 0,
+            }} />
+            <strong style={{ color: '#1D4ED8' }}>Calculating all modules…</strong>
+            <span style={{ color: '#3B82F6', fontSize: 12 }}>This takes a moment. Numbers will appear automatically.</span>
+          </span>
+        </div>
+      )}
+
+      {/* ── No result after auto-calc attempt — show manual button ── */}
+      {(!result && autoCalcDone && !autoCalcRunning) && (
+        <div className="warn-banner" style={{ marginBottom: 16 }}>
+          <AlertCircle size={15} />
+          <span>
+            <strong>Calculation incomplete.</strong> Some modules may need configuration. Check the Costing Modules step, then click recalculate.
+          </span>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              setAutoCalcDone(false);
+              setAutoCalcRunning(true);
+              Promise.resolve(onCalculate()).finally(() => {
+                setAutoCalcDone(true);
+                setAutoCalcRunning(false);
+              });
+            }}
+            style={{ marginLeft: 'auto', flexShrink: 0 }}
+          >
+            Recalculate
+          </button>
         </div>
       )}
 
@@ -1731,10 +2023,17 @@ function StepSummary({ form, setForm, result, onCalculate, onComponentsChange, o
 
           {/* Margin panel */}
           <div className="panel" style={{ background: '#262A30', border: 'none', color: '#fff' }}>
-            <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#9CA3AF', marginBottom: 8 }}>Margin & Selling Price</div>
+            <div style={{ fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#9CA3AF', marginBottom: 8 }}>Margin &amp; Selling Price</div>
             <div style={{ fontFamily: 'Manrope', fontSize: 11, color: '#9CA3AF', marginBottom: 4 }}>Manufacturing Cost / Box</div>
-            <div style={{ fontFamily: 'Manrope', fontSize: 26, fontWeight: 800, borderBottom: '1px solid #454950', paddingBottom: 14, marginBottom: 14 }}>
-              ₹ {result?.cost_per_box?.toFixed(2) || '—'}
+            <div style={{ fontFamily: 'Manrope', fontSize: 26, fontWeight: 800, borderBottom: '1px solid #454950', paddingBottom: 14, marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
+              {autoCalcRunning && !result ? (
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#9CA3AF' }}>
+                  <span style={{ width: 18, height: 18, border: '2px solid #454950', borderTopColor: '#FF9B87', borderRadius: '50%', display: 'inline-block', animation: 'pac-spin 0.7s linear infinite' }} />
+                  Calculating…
+                </span>
+              ) : (
+                <>₹ {result?.cost_per_box?.toFixed(2) || '—'}</>
+              )}
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
@@ -1761,17 +2060,53 @@ function StepSummary({ form, setForm, result, onCalculate, onComponentsChange, o
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderTop: '1px solid #454950', borderBottom: '1px solid #454950', marginBottom: 12 }}>
               <span style={{ fontSize: 12, color: '#9CA3AF' }}>Selling Price / Box</span>
               <span style={{ fontFamily: 'Manrope', fontSize: 20, fontWeight: 800, color: '#FF9B87' }}>
-                ₹ {result ? sp.toFixed(2) : '—'}
+                {autoCalcRunning && !result
+                  ? <span style={{ fontSize: 13, color: '#9CA3AF' }}>Calculating…</span>
+                  : <>₹ {result ? sp.toFixed(2) : '—'}</>
+                }
               </span>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
               <span style={{ color: '#9CA3AF' }}>Order Quantity</span>
-              <span style={{ fontWeight: 600 }}>{form.quantity.toLocaleString()}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <input
+                  type="number"
+                  min="1"
+                  value={form.quantity}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setForm(f => ({ ...f, quantity: val === '' ? '' : Number(val) }));
+                  }}
+                  onBlur={() => {
+                    if (form.quantity && Number(form.quantity) > 0) onCalculate();
+                  }}
+                  onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }}
+                  style={{
+                    fontFamily: 'Manrope', fontSize: 13, fontWeight: 700,
+                    color: '#fff', background: 'rgba(255,255,255,0.12)',
+                    border: '1px solid rgba(255,255,255,0.25)', borderRadius: 5,
+                    padding: '2px 7px', outline: 'none', textAlign: 'right',
+                    width: `${Math.max(String(form.quantity || '').length, 4) + 2}ch`,
+                    minWidth: 64,
+                  }}
+                  onFocus={e => { e.target.style.borderColor = '#FF9B87'; }}
+                  onBlur={e => { e.target.style.borderColor = 'rgba(255,255,255,0.25)'; }}
+                  title="Edit quantity and press Enter to recalculate"
+                />
+                <Edit3 size={10} style={{ color: 'rgba(255,255,255,0.4)' }} />
+              </div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, marginBottom: 16 }}>
               <span style={{ color: '#9CA3AF' }}>Total Order Value</span>
-              <span style={{ color: '#FF9B87', fontFamily: 'Manrope' }}>₹ {result ? (sp * form.quantity).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : '—'}</span>
+              <span style={{ color: '#FF9B87', fontFamily: 'Manrope' }}>
+                {autoCalcRunning && !result
+                  ? <span style={{ fontSize: 13, color: '#9CA3AF' }}>Calculating…</span>
+                  : result
+                    ? <>₹ {(sp * Number(form.quantity || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</>
+                    : '—'
+                }
+              </span>
             </div>
           </div>
         </div>
@@ -1779,7 +2114,24 @@ function StepSummary({ form, setForm, result, onCalculate, onComponentsChange, o
 
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
         <button className="btn btn-secondary" onClick={onBack}><ArrowLeft size={15} /> Back</button>
-        <button className="btn btn-primary" onClick={onNext}>Continue to Quotation <ArrowRight size={15} /></button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              setAutoCalcDone(false);
+              setAutoCalcRunning(true);
+              Promise.resolve(onCalculate()).finally(() => {
+                setAutoCalcDone(true);
+                setAutoCalcRunning(false);
+              });
+            }}
+            disabled={autoCalcRunning}
+          >
+            <Cpu size={14} />
+            {autoCalcRunning ? 'Calculating…' : 'Recalculate'}
+          </button>
+          <button className="btn btn-primary" onClick={onNext}>Continue to Quotation <ArrowRight size={15} /></button>
+        </div>
       </div>
     </div>
   );
@@ -2083,7 +2435,8 @@ export default function CostEstimator() {
     ...restoredDraft?.form,
     components: (restoredDraft?.form?.components || []).map(applyConfirmedDuplexSheetSize),
   }));
-  const [masterRates, setMasterRates] = useState(null);
+  const [masterRates, setMasterRates] = useState(() => restoredDraft?.masterRates ?? null);
+  const masterRatesRef = useRef(restoredDraft?.masterRates ?? null);
   const [result,     setResult]     = useState(() => restoredDraft?.result ?? null);
   const [calculationError, setCalculationError] = useState('');
   const [moduleResults, setModuleResults] = useState(() => restoredDraft?.moduleResults ?? {});
@@ -2106,9 +2459,10 @@ export default function CostEstimator() {
     try {
       window.sessionStorage.setItem(ESTIMATOR_DRAFT_KEY, JSON.stringify({
         step, form, result, moduleResults, moduleSnapshots, customer, jobName, estimateId, quotationDraft, configurationInitialized, masterConfigVersion,
+        masterRates: masterRatesRef.current,
       }));
     } catch {}
-  }, [step, form, result, moduleResults, moduleSnapshots, customer, jobName, estimateId, quotationDraft, configurationInitialized, masterConfigVersion]);
+  }, [step, form, result, moduleResults, moduleSnapshots, customer, jobName, estimateId, quotationDraft, configurationInitialized, masterConfigVersion, masterRates]);
 
   const showToast = (msg, isErr = false) => {
     setToast({ msg, isErr });
@@ -2124,17 +2478,21 @@ export default function CostEstimator() {
 
   useEffect(() => {
     let active = true;
+    let requestId = 0;
     const refreshMasterRates = async () => {
+      const currentRequestId = ++requestId;
       try {
         const { rates, version } = await getMasterConfig();
-        if (!active || !rates) return;
+        if (!active || currentRequestId !== requestId || !rates) return;
+        const previousRates = masterRatesRef.current;
         const previousVersion = masterConfigVersionRef.current;
         const changed = Boolean(previousVersion && version && previousVersion !== version);
         const restoredResultNeedsRefresh = Boolean(restoredDraft?.result && !previousVersion);
         const initializeEstimateDefaults = !configurationInitializedRef.current;
+        masterRatesRef.current = rates;
         setMasterRates(rates);
         setForm(current => ({
-          ...applyMasterRatesToForm(current, rates),
+          ...applyMasterRatesToForm(current, rates, previousRates),
           ...(initializeEstimateDefaults ? { margin_percent: rates.default_margin_percent ?? '' } : {}),
         }));
         configurationInitializedRef.current = true;
@@ -2149,7 +2507,9 @@ export default function CostEstimator() {
           setCalculationRevision(revision => revision + 1);
         }
       } catch (error) {
-        if (active) setCalculationError(error.message || 'Unable to load Master Configuration');
+        if (active && currentRequestId === requestId) {
+          setCalculationError(error.message || 'Unable to load Master Configuration');
+        }
       }
     };
     const onMasterConfigChanged = () => { refreshMasterRates(); };
@@ -2161,6 +2521,7 @@ export default function CostEstimator() {
     window.addEventListener('pacfully-master-config-updated', onMasterConfigChanged);
     return () => {
       active = false;
+      requestId += 1;
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('pacfully-master-config-updated', onMasterConfigChanged);
     };
@@ -2341,82 +2702,81 @@ export default function CostEstimator() {
 
   const handleLayoutExtracted = extraction => {
     const documentFields = extraction?.document_fields || {};
-    const quantity = documentFields.quantity?.normalized_value;
-    const extractedComponents = (extraction?.components || []).map(applyConfirmedDuplexSheetSize);
-    if (extractedComponents.length) handleComponentsChange(extractedComponents);
-    const baseMaterialComponent = extraction?.components?.find(component =>
-      component.processes?.['Base Material'] === true && component.process_inputs?.Kappa,
-    );
-    const baseMaterialName = baseMaterialComponent?.material?.toUpperCase() || '';
-    const kappaMaterial = baseMaterialName.includes('KAPPA') ? 'Kappa Board'
-      : baseMaterialName.includes('FBB') ? 'FBB'
-        : baseMaterialName.includes('DUPLEX') ? 'Duplex Board' : '';
-    const materialRateKey = baseMaterialRateKey(baseMaterialName || kappaMaterial);
-    const materialRate = masterRates?.[materialRateKey] ?? '';
-    const kappaInputs = baseMaterialComponent?.process_inputs?.Kappa || {};
-    const wrapperComponent = extraction?.components?.find(component => component.processes?.Wrapper === true);
-    const wrapperInputs = wrapperComponent?.process_inputs?.Wrapper || {};
-    const laminationComponent = extraction?.components?.find(component =>
-      component.processes?.Lamination === true && component.extracted_fields?.lamination_finish?.normalized_value,
-    );
-    const laminationFinish = laminationComponent?.extracted_fields?.lamination_finish?.normalized_value || '';
-    const punchingComponent = extraction?.components?.find(component => component.processes?.Punching === true);
-    const punchingMaterialName = punchingComponent?.material?.toUpperCase() || '';
-    const punchingMaterial = punchingMaterialName.includes('KAPPA') ? 'Kappa'
-      : punchingMaterialName.includes('ART PAPER') ? 'Wrapper'
-        : punchingMaterialName.includes('DUPLEX') ? 'Duplex'
-          : punchingMaterialName.includes('FBB') ? 'FBB' : '';
-    const wrapperLengthIn = Number.isFinite(wrapperInputs.wrapper_sheet_length_mm)
-      ? mmToInches(wrapperInputs.wrapper_sheet_length_mm) : '';
-    const wrapperWidthIn = Number.isFinite(wrapperInputs.wrapper_sheet_width_mm)
-      ? mmToInches(wrapperInputs.wrapper_sheet_width_mm) : '';
-    const wrapperSheetSize = [wrapperInputs.wrapper_sheet_length_mm, wrapperInputs.wrapper_sheet_width_mm]
-      .every(Number.isFinite)
-      ? [wrapperInputs.wrapper_sheet_length_mm, wrapperInputs.wrapper_sheet_width_mm]
-        .map(value => Math.round(mmToInches(value)))
-        .sort((first, second) => first - second)
-        .join('x')
-      : null;
-    setForm(current => ({
-      ...current,
-      quantity: Number.isInteger(quantity) && quantity > 0 ? quantity : '',
-      kappa_material: kappaMaterial,
-      kappa_master_rate: materialRate === '' ? null : materialRate,
-      kappa_rate_per_kg: materialRate,
-      kappa_gsm_at_1mm: Number.isFinite(kappaInputs.kappa_gsm_at_1mm) ? kappaInputs.kappa_gsm_at_1mm : '',
-      kappa_thickness_mm: Number.isFinite(kappaInputs.kappa_thickness_mm) ? kappaInputs.kappa_thickness_mm : '',
-      kappa_sheet_length_mm: Number.isFinite(kappaInputs.kappa_sheet_length_mm) ? kappaInputs.kappa_sheet_length_mm : '',
-      kappa_sheet_width_mm: Number.isFinite(kappaInputs.kappa_sheet_width_mm) ? kappaInputs.kappa_sheet_width_mm : '',
-      kappa_ups: Number.isFinite(kappaInputs.kappa_ups) ? kappaInputs.kappa_ups : '',
-      wrapper_gsm: Number.isFinite(wrapperInputs.wrapper_gsm) ? wrapperInputs.wrapper_gsm : '',
-      wrapper_ups: Number.isFinite(wrapperInputs.wrapper_ups) ? wrapperInputs.wrapper_ups : '',
-      wrapper_sheet_length_mm: Number.isFinite(wrapperInputs.wrapper_sheet_length_mm) ? wrapperInputs.wrapper_sheet_length_mm : '',
-      wrapper_sheet_width_mm: Number.isFinite(wrapperInputs.wrapper_sheet_width_mm) ? wrapperInputs.wrapper_sheet_width_mm : '',
-      print_sheet_size: wrapperSheetSize && PRINT_RATE_KEYS[wrapperSheetSize] ? wrapperSheetSize : '',
-      print_method: '',
-      print_colour_configuration: '',
-      print_master_rate: wrapperSheetSize && PRINT_RATE_KEYS[wrapperSheetSize]
-        ? masterRates?.[PRINT_RATE_KEYS[wrapperSheetSize][0]] ?? null : null,
-      print_additional_rate: wrapperSheetSize && PRINT_RATE_KEYS[wrapperSheetSize]
-        ? masterRates?.[PRINT_RATE_KEYS[wrapperSheetSize][1]] ?? null : null,
-      lamination_type: 'thermal',
-      lamination_finish: laminationFinish,
-      lamination_sheet_length_in: wrapperLengthIn,
-      lamination_sheet_width_in: wrapperWidthIn,
-      punching_material: punchingMaterial,
-      punching_speed: PUNCH_SPEED_KEYS[punchingMaterial] ? masterRates?.[PUNCH_SPEED_KEYS[punchingMaterial]] ?? '' : '',
-      punching_setup_hours: masterRates?.punching_setup_hours ?? '',
-      layout_extraction: extraction ? {
-        document_fields: documentFields,
-        layout_dimensions: extraction.layout_dimensions || [],
-        pages: extraction.pages || [],
-        source: extraction.source,
-        vision_used: Boolean(extraction.vision_used),
-      } : {},
-    }));
+    setForm(current => formFromLayoutExtraction(current, extraction, masterRates));
+    setResult(null);
+    setModuleResults({});
+    setModuleSnapshots({});
     setJobName(documentFields.project_name?.value || '');
     setCustomer(documentFields.customer_name?.value || '');
   };
+
+  const handleAssistantUpdates = (updates, calculation) => {
+    const updatedForm = applyChatUpdates(form, updates);
+    setForm(updatedForm);
+    for (const { path, value } of updates) {
+      if (path === '/customer_name') setCustomer(value);
+      if (path === '/job_name') setJobName(value);
+    }
+    setResult(calculation);
+    setModuleResults({});
+    setModuleSnapshots(calculation.wrapper_final_sheets != null
+      ? { Wrapper: moduleInputs('Wrapper', updatedForm) }
+      : {});
+    setCalculationError('');
+  };
+
+  const handleAssistantCalculation = (calculation) => {
+    setResult(calculation);
+    setModuleResults({});
+    setModuleSnapshots(calculation.wrapper_final_sheets != null
+      ? { Wrapper: moduleInputs('Wrapper', form) }
+      : {});
+    setCalculationError('');
+  };
+
+  const handleAssistantPdf = async (file) => {
+    const extraction = await extractLayout(file);
+    const updatedForm = formFromLayoutExtraction(form, extraction, masterRates);
+    handleLayoutExtracted(extraction);
+    setForm(updatedForm);
+    const report = {
+      extraction,
+      calculation: null,
+      masterRates,
+      warning: '',
+    };
+    if (!extraction.components?.length) {
+      report.warning = 'No estimate components were identified in the PDF. Add or confirm components before calculating.';
+      return report;
+    }
+    if (!Number.isInteger(Number(updatedForm.quantity)) || Number(updatedForm.quantity) <= 0) {
+      report.warning = 'Order quantity was not clearly extracted or provided. Set the quantity in chat before relying on an estimate.';
+      return report;
+    }
+    try {
+      report.calculation = await calculateEstimate(calculationPayload(updatedForm));
+      setResult(report.calculation);
+      setModuleResults({});
+      setModuleSnapshots(report.calculation.wrapper_final_sheets != null
+        ? { Wrapper: moduleInputs('Wrapper', updatedForm) }
+        : {});
+    } catch (calculationError) {
+      report.warning = calculationError.message || 'The PDF was extracted, but the estimate could not be calculated.';
+    }
+    return report;
+  };
+
+  useRegisterEstimatorAssistant({
+    form: { ...form, customer_name: customer, job_name: jobName },
+    inputs: { ...calculationPayload(form), customer_name: customer, job_name: jobName },
+    customer,
+    jobName,
+    masterRates,
+    onApplyUpdates: handleAssistantUpdates,
+    onCalculation: handleAssistantCalculation,
+    onUploadPdf: handleAssistantPdf,
+    disabled: saving,
+  }, [form, customer, jobName, masterRates, saving]);
 
   // ── Save Draft to DB ────────────────────────────────────
   const handleSaveDraft = async () => {
@@ -2476,7 +2836,91 @@ export default function CostEstimator() {
           <h1 style={{ marginTop: 4 }}>New Cost Estimate</h1>
           <p>Review component routing, calculate process costs, and prepare a customer document</p>
         </div>
-        <div className="page-header-right">
+        <div className="page-header-right" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          {/* ── Persistent editable Order Qty pill ── */}
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 8,
+            background: 'var(--orange-light)',
+            border: '1.5px solid var(--orange-border)',
+            borderRadius: 8,
+            padding: '6px 12px',
+          }}>
+            <span style={{ fontSize: 11, color: 'var(--orange)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+              Order Qty:
+            </span>
+            <input
+              type="number"
+              min="1"
+              placeholder="e.g. 5000"
+              value={form.quantity}
+              onChange={e => {
+                const val = e.target.value;
+                setForm(f => ({ ...f, quantity: val === '' ? '' : Number(val) }));
+              }}
+              onBlur={() => {
+                if (result && form.quantity && Number(form.quantity) > 0) {
+                  handleCalculate();
+                }
+              }}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && form.quantity && Number(form.quantity) > 0) {
+                  e.target.blur();
+                }
+              }}
+              style={{
+                fontFamily: 'Manrope',
+                fontSize: 20,
+                fontWeight: 800,
+                color: 'var(--ink)',
+                border: 'none',
+                background: 'transparent',
+                outline: 'none',
+                width: `${Math.max(String(form.quantity || '').length, 4) + 1}ch`,
+                minWidth: 56,
+                maxWidth: 130,
+                padding: 0,
+                lineHeight: 1,
+                cursor: 'text',
+              }}
+              title="Type a new quantity and press Enter or click away to recalculate"
+            />
+          </div>
+
+          {/* Cost/Box pill — only visible once calculated */}
+          {result && (
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 8,
+              background: 'var(--line-2)',
+              border: '1px solid var(--line)',
+              borderRadius: 8,
+              padding: '6px 12px',
+            }}>
+              <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                Cost/Box:
+              </span>
+              <span style={{ fontFamily: 'Manrope', fontSize: 18, fontWeight: 800, color: 'var(--orange)' }}>
+                ₹ {Number(result.cost_per_box || 0).toFixed(2)}
+              </span>
+            </div>
+          )}
+
+          {result && (
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 8,
+              background: 'var(--line-2)',
+              border: '1px solid var(--line)',
+              borderRadius: 8,
+              padding: '6px 12px',
+            }}>
+              <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                Per Box:
+              </span>
+              <span style={{ fontFamily: 'Manrope', fontSize: 18, fontWeight: 800, color: 'var(--ink-2)' }}>
+                ₹ {Number(result.selling_price_per_box || 0).toFixed(2)} / box
+              </span>
+            </div>
+          )}
+
           <button className="btn btn-secondary" onClick={handleSaveDraft} disabled={saving}>
             <Save size={14} /> {saving ? 'Saving…' : 'Save Draft'}
           </button>
